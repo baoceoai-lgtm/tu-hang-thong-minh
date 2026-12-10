@@ -3064,6 +3064,102 @@ var qrcode = function() {
     return '<div class="video-line">Video unbox: <b>' + esc(v.tenFile) + '</b> · quay lúc ' + esc(when) + dur
       + '<div class="video-note">File video lưu trên thiết bị đã quay.</div></div>';
   }
+  /* ---------- Phát lại video WebM thiếu metadata thời lượng ----------
+     Các clip unBox quay bằng MediaRecorder ở các bản trước không có trường
+     Duration trong container WebM nên trình duyệt báo duration là Infinity
+     (hoặc NaN) và tưởng clip chỉ dài ~1 giây, dừng sớm / không tua được.
+     Cách xử lý chuẩn: ngay khi có metadata mà duration vẫn không hợp lệ,
+     ép trình duyệt tính lại bằng cách seek tới một mốc rất lớn; khi sự kiện
+     durationchange báo duration thật, seek về 0 để người xem phát từ đầu.
+     Chỉ chạy MỘT lần cho mỗi phần tử video (đánh dấu bằng data-dur-fix) và
+     chỉ trước khi phát, không giành quyền điều khiển của người xem. */
+  function fixVideoDurationEl(vid){
+    if(!vid || vid.getAttribute("data-dur-fix")) return;
+    vid.setAttribute("data-dur-fix", "1");
+    var settled = false;
+    var probing = false;   // true trong lúc cú seek ép tính thời lượng chạy
+    var userSeeked = false; // người xem tự tua sau khi trang bắt đầu ép
+    vid.addEventListener("seeking", function(){
+      if(!probing && !settled) userSeeked = true;
+    });
+    function settle(){
+      if(settled) return;
+      var d = vid.duration;
+      if(d === Infinity || isNaN(d) || !(d > 0)) return;
+      settled = true;
+      vid.removeEventListener("durationchange", settle);
+      vid.removeEventListener("seeked", settle);
+      // Cú seek ép đã xong và duration đã hợp lệ: LUÔN quay về 0 để phát từ
+      // đầu — kể cả khi trình duyệt kẹp vị trí seek về đúng cuối clip
+      // (currentTime == duration) — trừ khi chính người xem đã tự tua.
+      if(!userSeeked){ try { vid.currentTime = 0; } catch(e){} }
+    }
+    function probe(){
+      var d = vid.duration;
+      if(d === Infinity || isNaN(d) || !(d > 0)){
+        vid.addEventListener("durationchange", settle);
+        vid.addEventListener("seeked", settle);
+        probing = true;
+        try { vid.currentTime = 1e7; } catch(e){}
+        // 'seeked' của chính cú seek này báo hiệu quá trình ép đã xong;
+        // sau đó mọi 'seeking' khác là do người xem.
+        vid.addEventListener("seeked", function(){ probing = false; });
+      }
+    }
+    if(vid.readyState >= 1) probe();
+    else vid.addEventListener("loadedmetadata", probe);
+  }
+  // Gắn bộ sửa thời lượng cho mọi trình phát nhúng trong một khối danh sách.
+  function wireVideoEmbeds(container){
+    if(!container) return;
+    var vids = container.querySelectorAll("video.video-embed");
+    for(var i = 0; i < vids.length; i++) fixVideoDurationEl(vids[i]);
+  }
+  /* ---------- Giữ video đang phát qua các lượt vẽ lại (poll ~3 giây) ----------
+     refresh() vẽ lại toàn bộ danh sách đơn mỗi ~3 giây bằng innerHTML; nếu
+     thay HTML trong lúc một video đang phát, phần tử video bị phá và phát
+     lại từ đầu. Vì vậy: còn video đang phát trong khối thì BỎ QUA lượt vẽ
+     khối đó (dữ liệu mới sẽ hiện ở lượt poll sau, khi video đã dừng). Video
+     đang tạm dừng giữa chừng thì ghi nhớ vị trí theo src và khôi phục sau
+     khi vẽ lại, để người xem không mất chỗ đang xem. */
+  function playingVideoIn(container){
+    if(!container) return false;
+    var vids = container.querySelectorAll("video");
+    for(var i = 0; i < vids.length; i++){
+      if(!vids[i].paused && !vids[i].ended) return true;
+    }
+    return false;
+  }
+  function videoPositions(container){
+    var map = {};
+    if(!container) return map;
+    var vids = container.querySelectorAll("video");
+    for(var i = 0; i < vids.length; i++){
+      var src = vids[i].currentSrc || vids[i].getAttribute("src");
+      if(src && vids[i].currentTime > 0 && !vids[i].ended) map[src] = vids[i].currentTime;
+    }
+    return map;
+  }
+  function restoreVideoPositions(container, map){
+    if(!container || !map) return;
+    var vids = container.querySelectorAll("video");
+    for(var i = 0; i < vids.length; i++){
+      (function(v){
+        var src = v.currentSrc || v.getAttribute("src");
+        if(!src || !map[src]) return;
+        var t = map[src];
+        function apply(){
+          // Chỉ khôi phục khi duration đã hợp lệ; clip cũ thiếu metadata
+          // do fixVideoDurationEl xử lý riêng (seek ép tính thời lượng).
+          if(isFinite(v.duration) && v.duration > 0){
+            try { v.currentTime = Math.min(t, v.duration); } catch(e){}
+          }
+        }
+        if(v.readyState >= 1) apply();
+        else v.addEventListener("loadedmetadata", apply);
+      })(vids[i]);
+    }
+  }
   /* ---------- Báo lại cho người nhận khi giao dịch KHÔNG khớp ----------
      Thuần hiển thị phía client, tính lại mỗi lượt render (vòng đối chiếu ~3
      giây): KHÔNG đổi logic khớp, KHÔNG ghi thêm gì lên Firebase, KHÔNG đổi
@@ -3255,6 +3351,10 @@ var qrcode = function() {
   }
 
   function renderShipperOrders(){
+    // Đang có video unbox phát trong danh sách thì giữ nguyên khối này,
+    // bỏ qua lượt vẽ (poll sau sẽ cập nhật) để video không bị reset.
+    if(playingVideoIn($("shipperOrders"))) return;
+    var savedPos = videoPositions($("shipperOrders"));
     var html = "";
     sortedCodes().forEach(function(code){
       var d = data.don[code];
@@ -3327,6 +3427,8 @@ var qrcode = function() {
         completeReclaim(b.getAttribute("data-reclaim-done"));
       });
     });
+    wireVideoEmbeds($("shipperOrders"));
+    restoreVideoPositions($("shipperOrders"), savedPos);
   }
 
   /* ---------- Shipper: thu hồi hàng của đơn đã quá hạn lấy hàng ----------
@@ -3458,6 +3560,10 @@ var qrcode = function() {
   /* ---------- Render: vùng người nhận ---------- */
   function renderReceiver(){
     if(!currentUser) return;
+    // Đang có video unbox phát trong danh sách thì giữ nguyên khối này,
+    // bỏ qua lượt vẽ (poll sau sẽ cập nhật) để video không bị reset.
+    if(playingVideoIn($("recvList"))) return;
+    var savedPos = videoPositions($("recvList"));
     $("userNameLabel").textContent = currentUser;
 
     var html = "";
@@ -3571,6 +3677,8 @@ var qrcode = function() {
     $("recvList").querySelectorAll("[data-recheck]").forEach(function(b){
       b.addEventListener("click", function(){ recheckPayment(b.getAttribute("data-recheck"), b); });
     });
+    wireVideoEmbeds($("recvList"));
+    restoreVideoPositions($("recvList"), savedPos);
   }
 
   /* ---------- Người nhận bấm "Tôi đã đến tủ — Lấy mã mở tủ" ----------
@@ -4376,6 +4484,264 @@ var qrcode = function() {
     unbox.recording = false;
     if(unbox.recorder.state !== "inactive") unbox.recorder.stop();
   }
+  /* ---------- Vá metadata thời lượng cho WebM của MediaRecorder ----------
+     MediaRecorder (Chrome/Firefox) ghi WebM KHÔNG có trường Duration trong
+     phần tử Info của container EBML, nên file tải lên bị trình phát hiểu là
+     dài ~1 giây (ffprobe báo duration=N/A) và không tua được. Đoạn mã dưới
+     tự sửa container ngay trong trang, không cần thư viện ngoài:
+       - đọc EBML: phần tử đầu (EBML header), Segment, rồi các phần tử con
+         của Segment để tìm SeekHead, Info và Cues;
+       - trong Info: đọc TimecodeScale, tìm Duration. Có sẵn thì ghi đè giá
+         trị bằng thời lượng quay thật; chưa có thì CHÈN một phần tử
+         Duration (ID 0x4489, float64) vào cuối Info, đồng thời tăng kích
+         thước của Info (và của Segment nếu Segment có kích thước xác định);
+       - vì chèn làm mọi phần tử sau Info xê dịch, cập nhật lại các vị trí
+         tuyệt đối đã ghi sẵn trong SeekHead (SeekPosition) và trong Cues
+         (CueClusterPosition) — đều là offset tính từ đầu dữ liệu Segment —
+         cộng thêm đúng số byte đã chèn cho các vị trí nằm từ điểm chèn
+         trở đi.
+     Mọi lỗi khi vá đều được nuốt và trả lại blob gốc: quay/tải video không
+     bao giờ hỏng chỉ vì vá metadata. */
+  function ebmlVintWidth(firstByte){
+    var w = 1, mask = 0x80;
+    while(w <= 8 && (firstByte & mask) === 0){ mask >>= 1; w++; }
+    return w;
+  }
+  // Đọc một phần tử EBML tại pos: { id, size, unknown, sizePos, sizeWidth,
+  // dataPos, end }. Ném lỗi nếu dữ liệu cụt/không hợp lệ.
+  function ebmlElement(bytes, pos){
+    if(pos >= bytes.length) throw new Error("EBML: hết dữ liệu");
+    var idW = ebmlVintWidth(bytes[pos]);
+    if(idW > 4) throw new Error("EBML: ID quá dài");
+    var id = 0, i;
+    for(i = 0; i < idW; i++) id = id * 256 + bytes[pos + i];
+    var sizePos = pos + idW;
+    if(sizePos >= bytes.length) throw new Error("EBML: thiếu kích thước");
+    var sFirst = bytes[sizePos];
+    var sW = ebmlVintWidth(sFirst);
+    var size = sFirst & (0xFF >> sW);
+    var unknown = (sFirst & (0xFF >> sW)) === (0xFF >> sW);
+    for(i = 1; i < sW; i++){
+      size = size * 256 + bytes[sizePos + i];
+      if(bytes[sizePos + i] !== 0xFF) unknown = false;
+    }
+    return {
+      id: id, size: size, unknown: unknown,
+      sizePos: sizePos, sizeWidth: sW,
+      dataPos: sizePos + sW,
+      end: unknown ? -1 : sizePos + sW + size
+    };
+  }
+  function ebmlReadUint(bytes, pos, len){
+    var v = 0;
+    for(var i = 0; i < len; i++) v = v * 256 + bytes[pos + i];
+    return v;
+  }
+  function ebmlWriteUint(bytes, pos, len, value){
+    for(var i = len - 1; i >= 0; i--){
+      bytes[pos + i] = value % 256;
+      value = Math.floor(value / 256);
+    }
+    return value === 0; // false nếu tràn độ rộng hiện có
+  }
+  // Mã hóa một kích thước EBML với đúng độ rộng w (bit đánh dấu + 7*w bit
+  // giá trị). Trả về null nếu giá trị không vừa (2^(7w)-1 là "không xác
+  // định" nên giá trị lớn nhất dùng được là 2^(7w)-2).
+  function ebmlEncodeSize(value, w){
+    if(value > Math.pow(2, 7 * w) - 2) return null;
+    // Ghi giá trị vào w byte (big-endian) rồi đặt bit đánh dấu độ rộng ở
+    // byte đầu. KHÔNG cộng 2^(7w) bằng số học: với w=8, 2^56 vượt quá giới
+    // hạn nguyên chính xác của Number và làm tròn sai kích thước.
+    var out = new Uint8Array(w);
+    var v = value;
+    for(var i = w - 1; i >= 0; i--){
+      out[i] = v % 256;
+      v = Math.floor(v / 256);
+    }
+    if(v !== 0) return null;
+    out[0] |= (1 << (8 - w));
+    return out;
+  }
+  function ebmlWriteFloat(bytes, pos, len, value){
+    var buf = new ArrayBuffer(8);
+    var dv = new DataView(buf);
+    var u8 = new Uint8Array(buf);
+    var i;
+    if(len === 8){
+      dv.setFloat64(0, value, false);
+      for(i = 0; i < 8; i++) bytes[pos + i] = u8[i];
+    } else if(len === 4){
+      dv.setFloat32(0, value, false);
+      for(i = 0; i < 4; i++) bytes[pos + i] = u8[4 + i];
+    }
+  }
+  // Cộng delta vào mọi trường vị trí (uint) trong một phần tử cha mà giá
+  // trị của nó (offset từ đầu dữ liệu Segment) >= ngưỡng điểm chèn. Dùng
+  // cho Seek (con: SeekID 0x53AB, SeekPosition 0x53AC) và CueTrackPositions
+  // (con chứa CueClusterPosition 0xF1). Quét đệ quy tối đa 2 tầng.
+  function ebmlShiftPositions(bytes, parent, posFieldId, insertRel, delta){
+    var p = parent.dataPos, end = parent.dataPos + parent.size;
+    while(p < end){
+      var child = ebmlElement(bytes, p);
+      if(child.unknown || child.end > end) break;
+      if(child.id === posFieldId){
+        var v = ebmlReadUint(bytes, child.dataPos, child.size);
+        if(v >= insertRel) ebmlWriteUint(bytes, child.dataPos, child.size, v + delta);
+      } else if(child.size > 0 && child.size <= end - child.dataPos){
+        // Phần tử lồng nhau (Seek 0x4DBB, CuePoint 0xBB, CueTrackPositions 0xB7):
+        // quét tiếp một tầng bên trong.
+        var q = child.dataPos, qEnd = child.dataPos + child.size;
+        while(q < qEnd){
+          var sub = ebmlElement(bytes, q);
+          if(sub.unknown || sub.end > qEnd) break;
+          if(sub.id === posFieldId){
+            var v2 = ebmlReadUint(bytes, sub.dataPos, sub.size);
+            if(v2 >= insertRel) ebmlWriteUint(bytes, sub.dataPos, sub.size, v2 + delta);
+          } else if(sub.id === 0xB7){ // CueTrackPositions trong CuePoint
+            var r = sub.dataPos, rEnd = sub.dataPos + sub.size;
+            while(r < rEnd){
+              var sub2 = ebmlElement(bytes, r);
+              if(sub2.unknown || sub2.end > rEnd) break;
+              if(sub2.id === posFieldId){
+                var v3 = ebmlReadUint(bytes, sub2.dataPos, sub2.size);
+                if(v3 >= insertRel) ebmlWriteUint(bytes, sub2.dataPos, sub2.size, v3 + delta);
+              }
+              r = sub2.end;
+            }
+          }
+          q = sub.end;
+        }
+      }
+      p = child.end;
+    }
+  }
+  // Vá Duration vào mảng byte WebM; trả về Uint8Array mới, hoặc null nếu
+  // không vá được (cấu trúc lạ) để nơi gọi dùng blob gốc.
+  function patchWebmDuration(bytes, durationMs){
+    try { return patchWebmDurationInner(bytes, durationMs); }
+    catch(e){ return null; }
+  }
+  function patchWebmDurationInner(bytes, durationMs){
+    var head = ebmlElement(bytes, 0);
+    if(head.id !== 0x1A45DFA3 || head.unknown) return null; // EBML header
+    var seg = ebmlElement(bytes, head.end);
+    if(seg.id !== 0x18538067) return null; // Segment
+    var segEnd = seg.unknown ? bytes.length : Math.min(seg.end, bytes.length);
+    // Quét các phần tử con cấp 1 của Segment tìm SeekHead, Info, Cues.
+    var seekHead = null, info = null, cues = null;
+    var p = seg.dataPos;
+    while(p < segEnd){
+      var el = ebmlElement(bytes, p);
+      if(el.id === 0x1549A966) info = el;                    // Info
+      else if(el.id === 0x114D9B74) seekHead = el;            // SeekHead
+      else if(el.id === 0x1C53BB6B) cues = el;                // Cues
+      if(el.unknown) break; // phần tử không rõ kích thước: dừng quét
+      p = el.end;
+      if(info && cues) break;
+    }
+    if(!info || info.unknown) return null;
+    // Trong Info: TimecodeScale (mặc định 1.000.000 ns) và Duration nếu có.
+    var timecodeScale = 1000000, durEl = null;
+    var infoEnd = info.dataPos + info.size;
+    var q = info.dataPos;
+    while(q < infoEnd){
+      var c = ebmlElement(bytes, q);
+      if(c.unknown || c.end > infoEnd) break;
+      if(c.id === 0x2AD7B1) timecodeScale = ebmlReadUint(bytes, c.dataPos, c.size) || 1000000;
+      else if(c.id === 0x4489) durEl = c;
+      q = c.end;
+    }
+    // Duration trong WebM tính theo đơn vị TimecodeScale (ns).
+    var ticks = durationMs * 1000000 / timecodeScale;
+    if(durEl){
+      if(durEl.size !== 8 && durEl.size !== 4) return null;
+      var copy = new Uint8Array(bytes);
+      ebmlWriteFloat(copy, durEl.dataPos, durEl.size, ticks);
+      return copy;
+    }
+    // Chưa có Duration: chèn phần tử mới [0x44 0x89] [0x88] [float64 8 byte].
+    var durData = new Uint8Array(8);
+    ebmlWriteFloat(durData, 0, 8, ticks);
+    var insert = new Uint8Array(11);
+    insert[0] = 0x44; insert[1] = 0x89; insert[2] = 0x88;
+    insert.set(durData, 3);
+    // Kích thước Info mới: giữ nguyên độ rộng trường size nếu vừa, dài hơn
+    // 1 byte nếu không vừa. Segment: nếu có kích thước xác định thì phải
+    // vừa trong độ rộng cũ (Segment nằm trước Info, trường size của nó dài
+    // thêm sẽ xê dịch mọi thứ — trường hợp đó bỏ vá, dùng blob gốc).
+    var newInfoSize = info.size + insert.length;
+    var infoSizeBytes = ebmlEncodeSize(newInfoSize, info.sizeWidth);
+    var infoGrowth = 0;
+    if(!infoSizeBytes){
+      infoSizeBytes = ebmlEncodeSize(newInfoSize, info.sizeWidth + 1);
+      if(!infoSizeBytes) return null;
+      infoGrowth = 1;
+    }
+    var delta = insert.length + infoGrowth;
+    var segSizeBytes = null;
+    if(!seg.unknown){
+      segSizeBytes = ebmlEncodeSize(seg.size + delta, seg.sizeWidth);
+      if(!segSizeBytes) return null;
+    }
+    // Ghép file mới: ...[size Segment mới]...[size Info mới]...[dữ liệu
+    // Info cũ][phần tử Duration mới][phần còn lại của file].
+    var out = new Uint8Array(bytes.length + delta);
+    var wpos = 0;
+    function put(arr, from, to){
+      var part = arr.subarray(from, to);
+      out.set(part, wpos);
+      wpos += part.length;
+    }
+    if(segSizeBytes){
+      put(bytes, 0, seg.sizePos);
+      out.set(segSizeBytes, wpos); wpos += segSizeBytes.length;
+      put(bytes, seg.dataPos, info.sizePos);
+    } else {
+      put(bytes, 0, info.sizePos);
+    }
+    out.set(infoSizeBytes, wpos); wpos += infoSizeBytes.length;
+    put(bytes, info.dataPos, infoEnd);
+    out.set(insert, wpos); wpos += insert.length;
+    put(bytes, infoEnd, bytes.length);
+    // Cập nhật các vị trí tuyệt đối đã ghi trong SeekHead / Cues (tính từ
+    // đầu dữ liệu Segment) cho các phần tử nằm từ cuối Info trở đi. Vị trí
+    // của SeekHead/Info/Cues trong file mới suy từ bản đồ cũ cộng delta
+    // nếu chúng nằm sau điểm chèn.
+    var insertRel = infoEnd - seg.dataPos;
+    function relocate(el){
+      if(!el) return null;
+      var start = el.dataPos - el.sizeWidth - (el.id > 0xFFFF ? 4 : (el.id > 0xFF ? 2 : 1));
+      var shift = (start >= infoEnd) ? delta : 0;
+      var hdrLen = el.dataPos - start;
+      var fake = {
+        dataPos: start + shift + hdrLen,
+        size: el.size
+      };
+      return fake;
+    }
+    if(seekHead) ebmlShiftPositions(out, relocate(seekHead), 0x53AC, insertRel, delta);
+    if(cues) ebmlShiftPositions(out, relocate(cues), 0xF1, insertRel, delta);
+    return out;
+  }
+  // Bọc patchWebmDuration cho Blob: chỉ áp dụng cho WebM; mọi trục trặc đều
+  // trả lại blob gốc.
+  function fixWebmDurationBlob(blob, durationMs){
+    if(!blob || !(durationMs > 0)) return Promise.resolve(blob);
+    if((blob.type || "").indexOf("webm") === -1) return Promise.resolve(blob);
+    var read = blob.arrayBuffer ? blob.arrayBuffer() : new Promise(function(res, rej){
+      var r = new FileReader();
+      r.onload = function(){ res(r.result); };
+      r.onerror = function(){ rej(r.error); };
+      r.readAsArrayBuffer(blob);
+    });
+    return read.then(function(buf){
+      try {
+        var fixed = patchWebmDuration(new Uint8Array(buf), durationMs);
+        if(fixed && fixed.length) return new Blob([fixed], { type: blob.type });
+      } catch(e){}
+      return blob;
+    }, function(){ return blob; });
+  }
   // Tải blob video lên Supabase Storage: POST thẳng blob tới
   // /storage/v1/object/<bucket>/<tên file> với header apikey +
   // Authorization Bearer là khóa publishable và Content-Type đúng định
@@ -4418,16 +4784,25 @@ var qrcode = function() {
   }
   function handleUnboxStopped(){
     var code = unbox.code;
-    var durationSec = Math.max(1, Math.round((Date.now() - unbox.startedAt) / 1000));
+    var durationMs = Math.max(1, Date.now() - unbox.startedAt);
+    var durationSec = Math.max(1, Math.round(durationMs / 1000));
     var type = unbox.mime || "video/webm";
     var ext = type.indexOf("mp4") !== -1 ? "mp4" : "webm";
     var now = new Date();
     var quayLuc = now.getTime();
     var tenFile = unboxFilename(code, now, ext);
-    var blob = new Blob(unbox.chunks, { type: type });
+    var rawBlob = new Blob(unbox.chunks, { type: type });
     unbox.chunks = [];
     unboxCleanupStream();
     unbox.recorder = null;
+    // Vá metadata Duration vào container WebM TRƯỚC khi tạo link xem lại,
+    // tải file về máy và tải lên Supabase — để bản nào cũng phát đúng độ
+    // dài và tua được. Vá lỗi thì tự dùng blob gốc.
+    fixWebmDurationBlob(rawBlob, durationMs).then(function(blob){
+      finishUnboxRecording(code, durationSec, tenFile, quayLuc, blob);
+    });
+  }
+  function finishUnboxRecording(code, durationSec, tenFile, quayLuc, blob){
     if(unbox.url){ try { URL.revokeObjectURL(unbox.url); } catch(e){} }
     unbox.url = URL.createObjectURL(blob);
     // Xem lại ngay trong khối của đơn.
@@ -4439,6 +4814,7 @@ var qrcode = function() {
       vid.controls = true;
       vid.muted = false;
       vid.style.display = "block";
+      fixVideoDurationEl(vid); // dự phòng nếu bản WebM vẫn thiếu Duration
     }
     var btnStart = $("btnUnbox"), btnStop = $("btnUnboxStop");
     if(btnStop) btnStop.style.display = "none";
