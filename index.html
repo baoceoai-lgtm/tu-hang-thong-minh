@@ -1,0 +1,4525 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Tủ hàng thông minh</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#f7f5f1; --surface:#ffffff; --surface-2:#f1eee7; --panel:#ffffff;
+    --ink:#1c1e21; --ink-2:#6f7378; --line:#e3ded2;
+    --accent:#0f766e; --accent-dark:#0b5a54; --accent-soft:#e2f2ef;
+    --teal:#0f766e; --teal-dark:#0b5a54; --teal-soft:#e2f2ef;
+    --blue:#0f766e; --blue-dark:#0b5a54; --blue-soft:#e2f2ef;
+    --amber:#92600a; --amber-soft:#fdf3d7; --red:#b3261e; --red-soft:#fdecea;
+    --green:#1c6b2a; --green-soft:#e4f3e6;
+    --led:#1c1e21;
+    --shadow:0 1px 3px rgba(28,30,33,.05);
+    --shadow-sm:0 1px 2px rgba(28,30,33,.05);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#141518; --surface:#1e2023; --surface-2:#26282c; --panel:#1e2023;
+      --ink:#f0efe9; --ink-2:#a9abae; --line:#34363a;
+      --accent:#2fbf9f; --accent-dark:#7adfc8; --accent-soft:#173d35;
+      --teal:#2fbf9f; --teal-dark:#7adfc8; --teal-soft:#173d35;
+      --blue:#2fbf9f; --blue-dark:#7adfc8; --blue-soft:#173d35;
+      --amber:#f2c14e; --amber-soft:#3d320e; --red:#ff9a8a; --red-soft:#3d1a14;
+      --green:#7ed491; --green-soft:#17301c;
+      --led:#f0efe9;
+      --shadow:0 1px 3px rgba(0,0,0,.3);
+      --shadow-sm:0 1px 2px rgba(0,0,0,.3);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{overflow-x:hidden}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.6;-webkit-text-size-adjust:100%}
+  button,select,input:not([type="checkbox"],[type="radio"]){min-height:48px}
+  button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  img,svg,video{max-width:100%}
+  ::selection{background:var(--accent);color:#fff}
+  .wrap{max-width:960px;margin:0 auto;padding:20px 16px calc(48px + max(env(safe-area-inset-bottom,0px),0px))}
+  h1{font-size:clamp(24px,5vw,32px);line-height:1.25;margin:0;font-weight:700}
+  h2{font-size:17px;margin:0 0 8px;font-weight:600;line-height:1.4}
+  .sub{color:var(--ink-2);font-size:14px;margin:0;line-height:1.55}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .conn{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:500;white-space:nowrap}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--amber);flex:none}
+  .dot.ok{background:var(--green)} .dot.bad{background:var(--red)}
+
+  .zones{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:640px){.zones{grid-template-columns:1fr}}
+  .zone-card{border:1px solid var(--line);background:var(--surface);border-radius:16px;padding:20px;cursor:pointer;text-align:left;font:inherit;color:var(--ink);box-shadow:var(--shadow);width:100%;display:block}
+  .zone-card .z-tag{display:block;font-size:12px;font-weight:600;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+  .zone-card .z-title{display:block;font-size:21px;font-weight:700;line-height:1.3;margin-top:6px}
+  .zone-card .z-sub{display:block;font-size:14px;color:var(--ink-2);margin-top:4px;line-height:1.55}
+  .zone-card .z-go{display:inline-block;margin-top:14px;font-weight:600;font-size:15px;color:var(--accent)}
+  .zone-card:active{opacity:.85}
+
+  .zone-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .back-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:10px 16px;font:inherit;font-size:15px;font-weight:600;cursor:pointer;min-height:48px}
+  .back-btn:active{opacity:.85}
+  .zone-badge{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.08em;padding:7px 12px;border-radius:999px;text-transform:uppercase;background:var(--accent-soft);color:var(--accent-dark)}
+
+  .boxes{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:14px}
+  @media (max-width:760px){.boxes{grid-template-columns:1fr}}
+  .box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
+  .box .box-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .box .box-name{font-weight:600;font-size:16px}
+  .box .box-id{font-size:13px;color:var(--ink-2);margin-top:2px}
+  .pill{display:inline-block;padding:3px 11px;font-size:13px;font-weight:500;border-radius:999px;background:var(--green-soft);color:var(--green)}
+  .pill.busy{background:var(--amber-soft);color:var(--amber)}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+  @media (max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow)}
+  .stack > .card + .card{margin-top:14px}
+  label{display:block;font-size:14px;font-weight:500;margin:12px 0 5px;color:var(--ink)}
+  label:first-of-type{margin-top:6px}
+  input[type="text"],input[type="tel"],input[type="number"],input[type="password"],select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px;font-family:inherit;background:var(--surface);color:var(--ink)}
+  input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+  .otp-input{font-size:30px;font-weight:700;letter-spacing:.3em;text-indent:.3em;text-align:center;width:100%;min-height:64px;border:1px solid var(--line);border-radius:14px;padding:12px 8px;background:var(--surface-2);color:var(--ink)}
+  .otp-input::placeholder{color:var(--ink-2)}
+  .otp-input:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;border-radius:12px;padding:13px 18px;font:inherit;font-size:16px;font-weight:600;cursor:pointer;background:var(--accent);color:#fff;width:100%;min-height:52px;margin-top:14px}
+  .btn.blue{background:var(--accent);color:#fff}
+  .btn:active{opacity:.85}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.small{width:auto;padding:10px 16px;font-size:15px;margin-top:0;min-height:48px}
+  .btn.ghost{background:var(--surface);color:var(--ink);border-color:var(--line)}
+  .msg{border-radius:12px;padding:11px 13px;font-size:15px;margin-top:12px;display:none;line-height:1.55}
+  .msg.show{display:block}
+  .msg.ok{background:var(--green-soft);color:var(--green)}
+  .msg.err{background:var(--red-soft);color:var(--red)}
+  .msg.info{background:var(--amber-soft);color:var(--amber)}
+  .otp-show{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center;margin-top:12px;display:none}
+  .otp-show.show{display:block}
+  .otp-show .code{font-size:34px;font-weight:700;letter-spacing:.25em;color:var(--ink);line-height:1.25}
+  .otp-show .lbl{font-size:13px;font-weight:600;color:var(--ink-2)}
+  .otp-show .meta{font-size:14px;color:var(--ink-2);margin-top:4px}
+  .empty{color:var(--ink-2);font-size:15px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;margin-top:8px}
+
+  .row-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .row-item:last-child{border-bottom:0}
+  .row-item .who{min-width:0}
+  .row-item .who b{display:block;font-size:16px;font-weight:600;overflow-wrap:anywhere}
+  .row-item .who span{font-size:14px;color:var(--ink-2);overflow-wrap:anywhere}
+  .row-item .otp-inline{font-weight:700;font-size:26px;letter-spacing:.12em;color:var(--ink);background:var(--amber-soft);border-radius:10px;padding:4px 12px}
+  .st{display:inline-block;padding:3px 11px;font-size:13px;font-weight:500;border-radius:999px;background:var(--amber-soft);color:var(--amber)}
+  .st.blue{background:var(--accent-soft);color:var(--accent-dark)}
+  .st.green{background:var(--green-soft);color:var(--green)}
+  .st.red{background:var(--red-soft);color:var(--red)}
+  .deadline{font-size:14px;color:var(--ink-2);margin-top:6px}
+  .deadline b{color:var(--ink)}
+  .deadline .over-tag{display:inline-block;padding:2px 10px;font-size:13px;font-weight:600;border-radius:999px;background:var(--red-soft);color:var(--red);margin-left:6px}
+  .deadline.over{color:var(--red)}
+  .code-tag{font-size:13px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+
+  .transfer{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px}
+  .transfer .t-title{font-weight:600;font-size:15px;margin-bottom:6px}
+  .transfer .t-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:4px 0;flex-wrap:wrap}
+  .transfer .t-row .k{font-size:14px;color:var(--ink-2)}
+  .transfer .t-row .v{font-weight:600;font-size:16px;text-align:right}
+  .transfer .t-row .v.mono{font-size:17px}
+  .transfer .t-note{font-size:14px;color:var(--ink-2);padding-top:6px;line-height:1.55}
+  .transfer .t-row .v.unique{color:var(--accent-dark);font-size:22px;font-weight:700}
+  .transfer .sevqr-note{background:var(--amber-soft);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:14px;color:var(--ink)}
+  .transfer .sevqr-note b{color:var(--amber)}
+
+  .pay-tools{margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .pay-tools .pt-title{font-weight:600;font-size:15px}
+  .pay-tools .pt-sub{font-size:14px;color:var(--ink-2);margin-top:3px;line-height:1.55}
+  .qr-self{display:flex;justify-content:center;margin-top:12px}
+  .qr-self .qr-frame{background:#ffffff;border:1px solid var(--line);border-radius:12px;padding:10px;line-height:0}
+  .qr-self canvas{max-width:100%;image-rendering:pixelated}
+  .qr-self .qr-fallback{line-height:1.55;font-size:14px;color:var(--red);max-width:264px}
+  .pay-note{font-size:14px;color:var(--ink-2);margin:8px 0 0}
+
+  .mismatch{background:var(--red-soft);border:1px solid var(--red);border-radius:14px;padding:12px 14px;margin-top:10px}
+  .mismatch .m-title{font-weight:600;font-size:15px;color:var(--red)}
+  .mismatch .m-body{font-size:15px;margin-top:4px;line-height:1.6}
+  .mismatch .m-body b{overflow-wrap:anywhere}
+  .checkline{background:var(--amber-soft);border-radius:10px;padding:9px 12px;margin-top:8px;font-size:14px}
+
+  .confirm{background:var(--amber-soft);border-radius:14px;padding:13px 14px;margin-top:10px}
+  .confirm .c-title{font-weight:600;font-size:16px}
+  .confirm .c-sub{font-size:14px;color:var(--ink-2);margin-top:2px}
+  .confirm .btn{margin-top:10px}
+
+  .auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;background:var(--surface-2);border-radius:12px;padding:5px}
+  .auth-tab{border:0;border-radius:9px;background:transparent;padding:11px 8px;font:inherit;font-size:15px;font-weight:600;cursor:pointer;color:var(--ink-2);min-height:48px}
+  .auth-tab.active{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm)}
+  .auth-note{font-size:13px;color:var(--ink-2);margin-top:10px}
+  .auth-card{max-width:520px;margin:0 auto}
+  .role-pick{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 4px;background:var(--surface-2);border-radius:12px;padding:5px}
+  .role-pick-btn{border:0;border-radius:9px;background:transparent;padding:11px 8px;font:inherit;font-size:15px;font-weight:600;cursor:pointer;color:var(--ink-2);min-height:48px}
+  .role-pick-btn.active{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm)}
+  .role-choice{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--surface-2)}
+  .userbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:14px;box-shadow:var(--shadow)}
+  .userbar .u-name{font-weight:700;font-size:16px}
+  .userbar .u-sub{font-size:14px;color:var(--ink-2)}
+  .hidden{display:none !important}
+  .led-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--amber-soft);border-radius:12px;padding:10px 12px;margin-top:12px}
+  .led-bar .led-lbl{font-weight:600;font-size:15px}
+  .led-bar .led-time{font-weight:400;font-size:14px;color:var(--ink-2)}
+  .led-bar .btn{margin-top:0}
+
+  .unbox{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+  .unbox .unbox-title{font-weight:600;font-size:15px}
+  .unbox .unbox-note{font-size:13px;color:var(--ink-2);margin-top:2px;line-height:1.5}
+  .unbox video{width:100%;display:block;background:#111417;border-radius:10px;margin-top:10px;aspect-ratio:16/9;object-fit:cover}
+  .unbox video.playback{object-fit:contain}
+  .unbox .unbox-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;font-size:14px;color:var(--ink-2)}
+  .unbox .unbox-bar .unbox-timer{font-weight:700;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .unbox .rec-on{color:var(--red);font-weight:600}
+  .unbox .unbox-err{font-size:12px;color:var(--red);margin-top:6px;line-height:1.5;overflow-wrap:anywhere}
+  .video-line{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-top:8px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+  .video-line .video-note{font-size:13px;color:var(--ink-2)}
+  .video-line video.video-embed{width:100%;display:block;background:#111417;border-radius:10px;margin-top:8px;aspect-ratio:16/9;object-fit:contain}
+  .video-line .video-note a{color:var(--accent-dark);font-weight:600}
+
+  @media (max-width:640px){
+    .wrap{padding:16px 12px calc(48px + max(env(safe-area-inset-bottom,0px),0px))}
+    h1{font-size:25px}
+    header{margin-bottom:14px}
+    .conn{white-space:normal}
+    .boxes{grid-template-columns:1fr}
+    .card{padding:15px}
+    .otp-input{font-size:30px;min-height:68px}
+    .otp-show .code{font-size:32px;letter-spacing:.18em}
+    .row-item{flex-direction:column;align-items:stretch}
+    .row-item .btn.small{width:100%}
+    .row-item .otp-inline{text-align:center}
+    .row-item .st{align-self:flex-start}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>Tủ hàng thông minh</h1>
+      
+    </div>
+    <span class="conn"><span class="dot" id="connDot"></span><span id="connText">Đang kết nối Firebase…</span></span>
+  </header>
+
+  <!-- ===== MÀN HÌNH ĐĂNG NHẬP / ĐĂNG KÝ CHUNG ===== -->
+  <div id="screenAuth">
+    <div class="card auth-card">
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tabUILogin" type="button">Đăng nhập</button>
+        <button class="auth-tab" id="tabUIRegister" type="button">Đăng ký</button>
+      </div>
+
+      <div id="formUILogin">
+        <label for="liUIPhone">SĐT</label>
+        <input type="tel" id="liUIPhone" placeholder="VD: 0912345678" autocomplete="username" inputmode="tel" />
+        <label for="liUIPass">Mật khẩu</label>
+        <input type="password" id="liUIPass" placeholder="Mật khẩu" autocomplete="current-password" />
+        <button class="btn" id="btnUILogin" type="button">Đăng nhập</button>
+        <div id="roleChoice" class="role-choice hidden">
+          <p class="sub">Số điện thoại này có cả tài khoản shipper và người nhận, mật khẩu khớp cả hai. Bạn muốn vào giao diện nào?</p>
+          <button class="btn" id="btnChooseShipper" type="button">Vào giao diện Shipper</button>
+          <button class="btn blue" id="btnChooseReceiver" type="button">Vào giao diện Người nhận</button>
+        </div>
+      </div>
+
+      <div id="formUIRegister" class="hidden">
+        <label>Bạn đăng ký với vai trò</label>
+        <div class="role-pick">
+          <button class="role-pick-btn" id="roleBtnShipper" type="button">Shipper</button>
+          <button class="role-pick-btn active" id="roleBtnReceiver" type="button">Người nhận</button>
+        </div>
+        <label for="reUIPhone">SĐT</label>
+        <input type="tel" id="reUIPhone" placeholder="10 số, bắt đầu bằng 0" autocomplete="username" inputmode="tel" />
+        <label for="reUIPass">Mật khẩu</label>
+        <input type="password" id="reUIPass" placeholder="Ít nhất 6 ký tự" autocomplete="new-password" />
+        <div id="shipperBankFields" class="hidden">
+          <label for="reUIBank">Ngân hàng nhận tiền</label>
+          <select id="reUIBank">
+            <option value="VTB" data-bin="970415" selected>VietinBank (VTB)</option>
+            <option value="VCB" data-bin="970436">Vietcombank (VCB)</option>
+            <option value="MB" data-bin="970422">MBBank (MB)</option>
+            <option value="TCB" data-bin="970407">Techcombank (TCB)</option>
+            <option value="ACB" data-bin="970416">ACB</option>
+            <option value="BIDV" data-bin="970418">BIDV</option>
+            <option value="VPB" data-bin="970432">VPBank (VPB)</option>
+            <option value="TPB" data-bin="970423">TPBank (TPB)</option>
+            <option value="VBA" data-bin="970405">Agribank (VBA)</option>
+            <option value="OCB" data-bin="970448">OCB</option>
+          </select>
+          <label for="reUIBankAccount">Số tài khoản</label>
+          <input type="text" id="reUIBankAccount" placeholder="Số tài khoản" autocomplete="off" inputmode="numeric" />
+          <label for="reUIBankName">Chủ tài khoản</label>
+          <input type="text" id="reUIBankName" placeholder="Tên không dấu" autocomplete="off" />
+        </div>
+        <button class="btn" id="btnUIRegister" type="button">Đăng ký</button>
+      </div>
+
+      <div class="msg" id="msgUIAuth"></div>
+      <p class="auth-note">Không dùng mật khẩu quan trọng. Đóng tab không mất đơn — mở lại web, đăng nhập lại là thấy đơn của mình.</p>
+    </div>
+  </div>
+
+  <!-- ===== VÙNG SHIPPER ===== -->
+  <div id="screenShipper" class="hidden">
+    <!-- Đã đăng nhập -->
+    <div id="shipperPanel">
+      <div class="userbar">
+        <div>
+          <div class="u-name" id="shipperNameLabel">—</div>
+          <div class="u-sub" id="shipperBankLabel"></div>
+        </div>
+        <button class="btn ghost small" id="btnShipperLogout" type="button">Thoát</button>
+      </div>
+
+    <div class="boxes" id="boxes"></div>
+
+    <div class="grid">
+      <div class="stack">
+        <div class="card">
+          <h2>Tạo đơn</h2>
+          
+          <label for="inItem">Tên hàng</label>
+          <input type="text" id="inItem" placeholder="VD: Hộp giày" />
+          <label for="inAmount">Số tiền (đ)</label>
+          <input type="number" id="inAmount" min="0" step="1000" placeholder="VD: 250000" />
+          <label for="inBank">Ngân hàng</label>
+          <select id="inBank">
+            <option value="VTB" data-bin="970415" data-dl="icb" selected>VietinBank (VTB)</option>
+            <option value="VCB" data-bin="970436" data-dl="vcb">Vietcombank (VCB)</option>
+            <option value="MB" data-bin="970422" data-dl="mb">MBBank (MB)</option>
+            <option value="TCB" data-bin="970407" data-dl="tcb">Techcombank (TCB)</option>
+            <option value="ACB" data-bin="970416" data-dl="acb">ACB</option>
+            <option value="BIDV" data-bin="970418" data-dl="bidv">BIDV</option>
+            <option value="VPB" data-bin="970432" data-dl="vpb">VPBank (VPB)</option>
+            <option value="TPB" data-bin="970423" data-dl="tpb">TPBank (TPB)</option>
+            <option value="VBA" data-bin="970405" data-dl="vba">Agribank (VBA)</option>
+            <option value="OCB" data-bin="970448" data-dl="ocb">OCB</option>
+          </select>
+          <label for="inBankAccount">Số tài khoản</label>
+          <input type="text" id="inBankAccount" value="101876666289" placeholder="Số tài khoản" autocomplete="off" inputmode="numeric" />
+          <label for="inBankName">Chủ tài khoản</label>
+          <input type="text" id="inBankName" value="DINH NGUYEN BAO" placeholder="Tên không dấu" autocomplete="off" />
+          <label for="inPhone">SĐT người nhận</label>
+          <input type="tel" id="inPhone" placeholder="VD: 0912345678" autocomplete="off" inputmode="tel" />
+          <label for="inBox">Hộp</label>
+          <select id="inBox"></select>
+          <button class="btn" id="btnCreate">Tạo đơn</button>
+          <div class="otp-show" id="newOtpBox">
+            <div class="lbl">OTP gửi</div>
+            <div class="code" id="newOtpSend">------</div>
+            <div class="meta" id="newOtpMeta"></div>
+          </div>
+          <div class="msg" id="msgCreate"></div>
+        </div>
+
+        <div class="card">
+          <h2>Mở hộp gửi</h2>
+          
+          <label for="inOtpSend">OTP gửi</label>
+          <input type="tel" class="otp-input" id="inOtpSend" inputmode="numeric" maxlength="6" placeholder="______" autocomplete="one-time-code" />
+          <button class="btn" id="btnSend">Mở hộp</button>
+          <div class="msg" id="msgSend"></div>
+          <div id="closeSend"></div>
+          <div id="pendingSend"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Đơn của tôi</h2>
+        
+        <div id="shipperOrders"><p class="empty">Chưa có đơn.</p></div>
+        <div id="closeReclaim"></div>
+        <div class="msg" id="msgShipperOrders"></div>
+      </div>
+    </div>
+    </div>
+  </div>
+
+  <!-- ===== VÙNG NGƯỜI NHẬN ===== -->
+  <div id="screenReceiver" class="hidden">
+    <!-- Đã đăng nhập -->
+    <div id="receiverPanel">
+      <div class="userbar">
+        <div>
+          <div class="u-name" id="userNameLabel">—</div>
+          
+        </div>
+        <button class="btn ghost small" id="btnLogout" type="button">Thoát</button>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h2>Đơn của tôi</h2>
+          <div id="recvList"><p class="empty">Chưa có đơn.</p></div>
+          <div class="msg" id="msgRecvList"></div>
+        </div>
+
+        <div class="card">
+          <h2>Mở hộp nhận</h2>
+          <label for="inOtpRecv">OTP nhận</label>
+          <input type="tel" class="otp-input" id="inOtpRecv" inputmode="numeric" maxlength="6" placeholder="______" autocomplete="one-time-code" />
+          <button class="btn blue" id="btnRecv">Mở hộp</button>
+          <div class="msg" id="msgRecv"></div>
+          <div id="closeRecv"></div>
+          <div id="unboxPanel"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* Thư viện vẽ mã QR nhúng trong trang (qrcode-generator, Kazuhiko Arase, MIT) — vẽ QR ngay trong trang, không tải ảnh/thư viện từ bên ngoài. */
+//---------------------------------------------------------------------
+//
+// QR Code Generator for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//  http://www.opensource.org/licenses/mit-license.php
+//
+// The word 'QR Code' is registered trademark of
+// DENSO WAVE INCORPORATED
+//  http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+
+var qrcode = function() {
+
+  //---------------------------------------------------------------------
+  // qrcode
+  //---------------------------------------------------------------------
+
+  /**
+   * qrcode
+   * @param typeNumber 1 to 40
+   * @param errorCorrectionLevel 'L','M','Q','H'
+   */
+  var qrcode = function(typeNumber, errorCorrectionLevel) {
+
+    var PAD0 = 0xEC;
+    var PAD1 = 0x11;
+
+    var _typeNumber = typeNumber;
+    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var _modules = null;
+    var _moduleCount = 0;
+    var _dataCache = null;
+    var _dataList = [];
+
+    var _this = {};
+
+    var makeImpl = function(test, maskPattern) {
+
+      _moduleCount = _typeNumber * 4 + 17;
+      _modules = function(moduleCount) {
+        var modules = new Array(moduleCount);
+        for (var row = 0; row < moduleCount; row += 1) {
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1) {
+            modules[row][col] = null;
+          }
+        }
+        return modules;
+      }(_moduleCount);
+
+      setupPositionProbePattern(0, 0);
+      setupPositionProbePattern(_moduleCount - 7, 0);
+      setupPositionProbePattern(0, _moduleCount - 7);
+      setupPositionAdjustPattern();
+      setupTimingPattern();
+      setupTypeInfo(test, maskPattern);
+
+      if (_typeNumber >= 7) {
+        setupTypeNumber(test);
+      }
+
+      if (_dataCache == null) {
+        _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
+      }
+
+      mapData(_dataCache, maskPattern);
+    };
+
+    var setupPositionProbePattern = function(row, col) {
+
+      for (var r = -1; r <= 7; r += 1) {
+
+        if (row + r <= -1 || _moduleCount <= row + r) continue;
+
+        for (var c = -1; c <= 7; c += 1) {
+
+          if (col + c <= -1 || _moduleCount <= col + c) continue;
+
+          if ( (0 <= r && r <= 6 && (c == 0 || c == 6) )
+              || (0 <= c && c <= 6 && (r == 0 || r == 6) )
+              || (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+            _modules[row + r][col + c] = true;
+          } else {
+            _modules[row + r][col + c] = false;
+          }
+        }
+      }
+    };
+
+    var getBestMaskPattern = function() {
+
+      var minLostPoint = 0;
+      var pattern = 0;
+
+      for (var i = 0; i < 8; i += 1) {
+
+        makeImpl(true, i);
+
+        var lostPoint = QRUtil.getLostPoint(_this);
+
+        if (i == 0 || minLostPoint > lostPoint) {
+          minLostPoint = lostPoint;
+          pattern = i;
+        }
+      }
+
+      return pattern;
+    };
+
+    var setupTimingPattern = function() {
+
+      for (var r = 8; r < _moduleCount - 8; r += 1) {
+        if (_modules[r][6] != null) {
+          continue;
+        }
+        _modules[r][6] = (r % 2 == 0);
+      }
+
+      for (var c = 8; c < _moduleCount - 8; c += 1) {
+        if (_modules[6][c] != null) {
+          continue;
+        }
+        _modules[6][c] = (c % 2 == 0);
+      }
+    };
+
+    var setupPositionAdjustPattern = function() {
+
+      var pos = QRUtil.getPatternPosition(_typeNumber);
+
+      for (var i = 0; i < pos.length; i += 1) {
+
+        for (var j = 0; j < pos.length; j += 1) {
+
+          var row = pos[i];
+          var col = pos[j];
+
+          if (_modules[row][col] != null) {
+            continue;
+          }
+
+          for (var r = -2; r <= 2; r += 1) {
+
+            for (var c = -2; c <= 2; c += 1) {
+
+              if (r == -2 || r == 2 || c == -2 || c == 2
+                  || (r == 0 && c == 0) ) {
+                _modules[row + r][col + c] = true;
+              } else {
+                _modules[row + r][col + c] = false;
+              }
+            }
+          }
+        }
+      }
+    };
+
+    var setupTypeNumber = function(test) {
+
+      var bits = QRUtil.getBCHTypeNumber(_typeNumber);
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[Math.floor(i / 3)][i % 3 + _moduleCount - 8 - 3] = mod;
+      }
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[i % 3 + _moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+      }
+    };
+
+    var setupTypeInfo = function(test, maskPattern) {
+
+      var data = (_errorCorrectionLevel << 3) | maskPattern;
+      var bits = QRUtil.getBCHTypeInfo(data);
+
+      // vertical
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 6) {
+          _modules[i][8] = mod;
+        } else if (i < 8) {
+          _modules[i + 1][8] = mod;
+        } else {
+          _modules[_moduleCount - 15 + i][8] = mod;
+        }
+      }
+
+      // horizontal
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 8) {
+          _modules[8][_moduleCount - i - 1] = mod;
+        } else if (i < 9) {
+          _modules[8][15 - i - 1 + 1] = mod;
+        } else {
+          _modules[8][15 - i - 1] = mod;
+        }
+      }
+
+      // fixed module
+      _modules[_moduleCount - 8][8] = (!test);
+    };
+
+    var mapData = function(data, maskPattern) {
+
+      var inc = -1;
+      var row = _moduleCount - 1;
+      var bitIndex = 7;
+      var byteIndex = 0;
+      var maskFunc = QRUtil.getMaskFunction(maskPattern);
+
+      for (var col = _moduleCount - 1; col > 0; col -= 2) {
+
+        if (col == 6) col -= 1;
+
+        while (true) {
+
+          for (var c = 0; c < 2; c += 1) {
+
+            if (_modules[row][col - c] == null) {
+
+              var dark = false;
+
+              if (byteIndex < data.length) {
+                dark = ( ( (data[byteIndex] >>> bitIndex) & 1) == 1);
+              }
+
+              var mask = maskFunc(row, col - c);
+
+              if (mask) {
+                dark = !dark;
+              }
+
+              _modules[row][col - c] = dark;
+              bitIndex -= 1;
+
+              if (bitIndex == -1) {
+                byteIndex += 1;
+                bitIndex = 7;
+              }
+            }
+          }
+
+          row += inc;
+
+          if (row < 0 || _moduleCount <= row) {
+            row -= inc;
+            inc = -inc;
+            break;
+          }
+        }
+      }
+    };
+
+    var createBytes = function(buffer, rsBlocks) {
+
+      var offset = 0;
+
+      var maxDcCount = 0;
+      var maxEcCount = 0;
+
+      var dcdata = new Array(rsBlocks.length);
+      var ecdata = new Array(rsBlocks.length);
+
+      for (var r = 0; r < rsBlocks.length; r += 1) {
+
+        var dcCount = rsBlocks[r].dataCount;
+        var ecCount = rsBlocks[r].totalCount - dcCount;
+
+        maxDcCount = Math.max(maxDcCount, dcCount);
+        maxEcCount = Math.max(maxEcCount, ecCount);
+
+        dcdata[r] = new Array(dcCount);
+
+        for (var i = 0; i < dcdata[r].length; i += 1) {
+          dcdata[r][i] = 0xff & buffer.getBuffer()[i + offset];
+        }
+        offset += dcCount;
+
+        var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+        var rawPoly = qrPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+        var modPoly = rawPoly.mod(rsPoly);
+        ecdata[r] = new Array(rsPoly.getLength() - 1);
+        for (var i = 0; i < ecdata[r].length; i += 1) {
+          var modIndex = i + modPoly.getLength() - ecdata[r].length;
+          ecdata[r][i] = (modIndex >= 0)? modPoly.getAt(modIndex) : 0;
+        }
+      }
+
+      var totalCodeCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalCodeCount += rsBlocks[i].totalCount;
+      }
+
+      var data = new Array(totalCodeCount);
+      var index = 0;
+
+      for (var i = 0; i < maxDcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < dcdata[r].length) {
+            data[index] = dcdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      for (var i = 0; i < maxEcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < ecdata[r].length) {
+            data[index] = ecdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      return data;
+    };
+
+    var createData = function(typeNumber, errorCorrectionLevel, dataList) {
+
+      var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectionLevel);
+
+      var buffer = qrBitBuffer();
+
+      for (var i = 0; i < dataList.length; i += 1) {
+        var data = dataList[i];
+        buffer.put(data.getMode(), 4);
+        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+        data.write(buffer);
+      }
+
+      // calc num max data.
+      var totalDataCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalDataCount += rsBlocks[i].dataCount;
+      }
+
+      if (buffer.getLengthInBits() > totalDataCount * 8) {
+        throw 'code length overflow. ('
+          + buffer.getLengthInBits()
+          + '>'
+          + totalDataCount * 8
+          + ')';
+      }
+
+      // end code
+      if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+        buffer.put(0, 4);
+      }
+
+      // padding
+      while (buffer.getLengthInBits() % 8 != 0) {
+        buffer.putBit(false);
+      }
+
+      // padding
+      while (true) {
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD0, 8);
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD1, 8);
+      }
+
+      return createBytes(buffer, rsBlocks);
+    };
+
+    _this.addData = function(data, mode) {
+
+      mode = mode || 'Byte';
+
+      var newData = null;
+
+      switch(mode) {
+      case 'Numeric' :
+        newData = qrNumber(data);
+        break;
+      case 'Alphanumeric' :
+        newData = qrAlphaNum(data);
+        break;
+      case 'Byte' :
+        newData = qr8BitByte(data);
+        break;
+      case 'Kanji' :
+        newData = qrKanji(data);
+        break;
+      default :
+        throw 'mode:' + mode;
+      }
+
+      _dataList.push(newData);
+      _dataCache = null;
+    };
+
+    _this.isDark = function(row, col) {
+      if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) {
+        throw row + ',' + col;
+      }
+      return _modules[row][col];
+    };
+
+    _this.getModuleCount = function() {
+      return _moduleCount;
+    };
+
+    _this.make = function() {
+      if (_typeNumber < 1) {
+        var typeNumber = 1;
+
+        for (; typeNumber < 40; typeNumber++) {
+          var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, _errorCorrectionLevel);
+          var buffer = qrBitBuffer();
+
+          for (var i = 0; i < _dataList.length; i++) {
+            var data = _dataList[i];
+            buffer.put(data.getMode(), 4);
+            buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+            data.write(buffer);
+          }
+
+          var totalDataCount = 0;
+          for (var i = 0; i < rsBlocks.length; i++) {
+            totalDataCount += rsBlocks[i].dataCount;
+          }
+
+          if (buffer.getLengthInBits() <= totalDataCount * 8) {
+            break;
+          }
+        }
+
+        _typeNumber = typeNumber;
+      }
+
+      makeImpl(false, getBestMaskPattern() );
+    };
+
+    _this.createTableTag = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var qrHtml = '';
+
+      qrHtml += '<table style="';
+      qrHtml += ' border-width: 0px; border-style: none;';
+      qrHtml += ' border-collapse: collapse;';
+      qrHtml += ' padding: 0px; margin: ' + margin + 'px;';
+      qrHtml += '">';
+      qrHtml += '<tbody>';
+
+      for (var r = 0; r < _this.getModuleCount(); r += 1) {
+
+        qrHtml += '<tr>';
+
+        for (var c = 0; c < _this.getModuleCount(); c += 1) {
+          qrHtml += '<td style="';
+          qrHtml += ' border-width: 0px; border-style: none;';
+          qrHtml += ' border-collapse: collapse;';
+          qrHtml += ' padding: 0px; margin: 0px;';
+          qrHtml += ' width: ' + cellSize + 'px;';
+          qrHtml += ' height: ' + cellSize + 'px;';
+          qrHtml += ' background-color: ';
+          qrHtml += _this.isDark(r, c)? '#000000' : '#ffffff';
+          qrHtml += ';';
+          qrHtml += '"/>';
+        }
+
+        qrHtml += '</tr>';
+      }
+
+      qrHtml += '</tbody>';
+      qrHtml += '</table>';
+
+      return qrHtml;
+    };
+
+    _this.createSvgTag = function(cellSize, margin, alt, title) {
+
+      var opts = {};
+      if (typeof arguments[0] == 'object') {
+        // Called by options.
+        opts = arguments[0];
+        // overwrite cellSize and margin.
+        cellSize = opts.cellSize;
+        margin = opts.margin;
+        alt = opts.alt;
+        title = opts.title;
+      }
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      // Compose alt property surrogate
+      alt = (typeof alt === 'string') ? {text: alt} : alt || {};
+      alt.text = alt.text || null;
+      alt.id = (alt.text) ? alt.id || 'qrcode-description' : null;
+
+      // Compose title property surrogate
+      title = (typeof title === 'string') ? {text: title} : title || {};
+      title.text = title.text || null;
+      title.id = (title.text) ? title.id || 'qrcode-title' : null;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var c, mc, r, mr, qrSvg='', rect;
+
+      rect = 'l' + cellSize + ',0 0,' + cellSize +
+        ' -' + cellSize + ',0 0,-' + cellSize + 'z ';
+
+      qrSvg += '<svg version="1.1" xmlns="http://www.w3.org/2000/svg"';
+      qrSvg += !opts.scalable ? ' width="' + size + 'px" height="' + size + 'px"' : '';
+      qrSvg += ' viewBox="0 0 ' + size + ' ' + size + '" ';
+      qrSvg += ' preserveAspectRatio="xMinYMin meet"';
+      qrSvg += (title.text || alt.text) ? ' role="img" aria-labelledby="' +
+          escapeXml([title.id, alt.id].join(' ').trim() ) + '"' : '';
+      qrSvg += '>';
+      qrSvg += (title.text) ? '<title id="' + escapeXml(title.id) + '">' +
+          escapeXml(title.text) + '</title>' : '';
+      qrSvg += (alt.text) ? '<description id="' + escapeXml(alt.id) + '">' +
+          escapeXml(alt.text) + '</description>' : '';
+      qrSvg += '<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>';
+      qrSvg += '<path d="';
+
+      for (r = 0; r < _this.getModuleCount(); r += 1) {
+        mr = r * cellSize + margin;
+        for (c = 0; c < _this.getModuleCount(); c += 1) {
+          if (_this.isDark(r, c) ) {
+            mc = c*cellSize+margin;
+            qrSvg += 'M' + mc + ',' + mr + rect;
+          }
+        }
+      }
+
+      qrSvg += '" stroke="transparent" fill="black"/>';
+      qrSvg += '</svg>';
+
+      return qrSvg;
+    };
+
+    _this.createDataURL = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      return createDataURL(size, size, function(x, y) {
+        if (min <= x && x < max && min <= y && y < max) {
+          var c = Math.floor( (x - min) / cellSize);
+          var r = Math.floor( (y - min) / cellSize);
+          return _this.isDark(r, c)? 0 : 1;
+        } else {
+          return 1;
+        }
+      } );
+    };
+
+    _this.createImgTag = function(cellSize, margin, alt) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+
+      var img = '';
+      img += '<img';
+      img += '\u0020src="';
+      img += _this.createDataURL(cellSize, margin);
+      img += '"';
+      img += '\u0020width="';
+      img += size;
+      img += '"';
+      img += '\u0020height="';
+      img += size;
+      img += '"';
+      if (alt) {
+        img += '\u0020alt="';
+        img += escapeXml(alt);
+        img += '"';
+      }
+      img += '/>';
+
+      return img;
+    };
+
+    var escapeXml = function(s) {
+      var escaped = '';
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charAt(i);
+        switch(c) {
+        case '<': escaped += '&lt;'; break;
+        case '>': escaped += '&gt;'; break;
+        case '&': escaped += '&amp;'; break;
+        case '"': escaped += '&quot;'; break;
+        default : escaped += c; break;
+        }
+      }
+      return escaped;
+    };
+
+    var _createHalfASCII = function(margin) {
+      var cellSize = 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r1, r2, p;
+
+      var blocks = {
+        '██': '█',
+        '█ ': '▀',
+        ' █': '▄',
+        '  ': ' '
+      };
+
+      var blocksLastLineNoMargin = {
+        '██': '▀',
+        '█ ': '▀',
+        ' █': ' ',
+        '  ': ' '
+      };
+
+      var ascii = '';
+      for (y = 0; y < size; y += 2) {
+        r1 = Math.floor((y - min) / cellSize);
+        r2 = Math.floor((y + 1 - min) / cellSize);
+        for (x = 0; x < size; x += 1) {
+          p = '█';
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r1, Math.floor((x - min) / cellSize))) {
+            p = ' ';
+          }
+
+          if (min <= x && x < max && min <= y+1 && y+1 < max && _this.isDark(r2, Math.floor((x - min) / cellSize))) {
+            p += ' ';
+          }
+          else {
+            p += '█';
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          ascii += (margin < 1 && y+1 >= max) ? blocksLastLineNoMargin[p] : blocks[p];
+        }
+
+        ascii += '\n';
+      }
+
+      if (size % 2 && margin > 0) {
+        return ascii.substring(0, ascii.length - size - 1) + Array(size+1).join('▀');
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.createASCII = function(cellSize, margin) {
+      cellSize = cellSize || 1;
+
+      if (cellSize < 2) {
+        return _createHalfASCII(margin);
+      }
+
+      cellSize -= 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r, p;
+
+      var white = Array(cellSize+1).join('██');
+      var black = Array(cellSize+1).join('  ');
+
+      var ascii = '';
+      var line = '';
+      for (y = 0; y < size; y += 1) {
+        r = Math.floor( (y - min) / cellSize);
+        line = '';
+        for (x = 0; x < size; x += 1) {
+          p = 1;
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r, Math.floor((x - min) / cellSize))) {
+            p = 0;
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          line += p ? white : black;
+        }
+
+        for (r = 0; r < cellSize; r += 1) {
+          ascii += line + '\n';
+        }
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.renderTo2dContext = function(context, cellSize) {
+      cellSize = cellSize || 2;
+      var length = _this.getModuleCount();
+      for (var row = 0; row < length; row++) {
+        for (var col = 0; col < length; col++) {
+          context.fillStyle = _this.isDark(row, col) ? 'black' : 'white';
+          context.fillRect(row * cellSize, col * cellSize, cellSize, cellSize);
+        }
+      }
+    }
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrcode.stringToBytes
+  //---------------------------------------------------------------------
+
+  qrcode.stringToBytesFuncs = {
+    'default' : function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        bytes.push(c & 0xff);
+      }
+      return bytes;
+    }
+  };
+
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['default'];
+
+  //---------------------------------------------------------------------
+  // qrcode.createStringToBytes
+  //---------------------------------------------------------------------
+
+  /**
+   * @param unicodeData base64 string of byte array.
+   * [16bit Unicode],[16bit Bytes], ...
+   * @param numChars
+   */
+  qrcode.createStringToBytes = function(unicodeData, numChars) {
+
+    // create conversion map.
+
+    var unicodeMap = function() {
+
+      var bin = base64DecodeInputStream(unicodeData);
+      var read = function() {
+        var b = bin.read();
+        if (b == -1) throw 'eof';
+        return b;
+      };
+
+      var count = 0;
+      var unicodeMap = {};
+      while (true) {
+        var b0 = bin.read();
+        if (b0 == -1) break;
+        var b1 = read();
+        var b2 = read();
+        var b3 = read();
+        var k = String.fromCharCode( (b0 << 8) | b1);
+        var v = (b2 << 8) | b3;
+        unicodeMap[k] = v;
+        count += 1;
+      }
+      if (count != numChars) {
+        throw count + ' != ' + numChars;
+      }
+
+      return unicodeMap;
+    }();
+
+    var unknownChar = '?'.charCodeAt(0);
+
+    return function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        if (c < 128) {
+          bytes.push(c);
+        } else {
+          var b = unicodeMap[s.charAt(i)];
+          if (typeof b == 'number') {
+            if ( (b & 0xff) == b) {
+              // 1byte
+              bytes.push(b);
+            } else {
+              // 2bytes
+              bytes.push(b >>> 8);
+              bytes.push(b & 0xff);
+            }
+          } else {
+            bytes.push(unknownChar);
+          }
+        }
+      }
+      return bytes;
+    };
+  };
+
+  //---------------------------------------------------------------------
+  // QRMode
+  //---------------------------------------------------------------------
+
+  var QRMode = {
+    MODE_NUMBER :    1 << 0,
+    MODE_ALPHA_NUM : 1 << 1,
+    MODE_8BIT_BYTE : 1 << 2,
+    MODE_KANJI :     1 << 3
+  };
+
+  //---------------------------------------------------------------------
+  // QRErrorCorrectionLevel
+  //---------------------------------------------------------------------
+
+  var QRErrorCorrectionLevel = {
+    L : 1,
+    M : 0,
+    Q : 3,
+    H : 2
+  };
+
+  //---------------------------------------------------------------------
+  // QRMaskPattern
+  //---------------------------------------------------------------------
+
+  var QRMaskPattern = {
+    PATTERN000 : 0,
+    PATTERN001 : 1,
+    PATTERN010 : 2,
+    PATTERN011 : 3,
+    PATTERN100 : 4,
+    PATTERN101 : 5,
+    PATTERN110 : 6,
+    PATTERN111 : 7
+  };
+
+  //---------------------------------------------------------------------
+  // QRUtil
+  //---------------------------------------------------------------------
+
+  var QRUtil = function() {
+
+    var PATTERN_POSITION_TABLE = [
+      [],
+      [6, 18],
+      [6, 22],
+      [6, 26],
+      [6, 30],
+      [6, 34],
+      [6, 22, 38],
+      [6, 24, 42],
+      [6, 26, 46],
+      [6, 28, 50],
+      [6, 30, 54],
+      [6, 32, 58],
+      [6, 34, 62],
+      [6, 26, 46, 66],
+      [6, 26, 48, 70],
+      [6, 26, 50, 74],
+      [6, 30, 54, 78],
+      [6, 30, 56, 82],
+      [6, 30, 58, 86],
+      [6, 34, 62, 90],
+      [6, 28, 50, 72, 94],
+      [6, 26, 50, 74, 98],
+      [6, 30, 54, 78, 102],
+      [6, 28, 54, 80, 106],
+      [6, 32, 58, 84, 110],
+      [6, 30, 58, 86, 114],
+      [6, 34, 62, 90, 118],
+      [6, 26, 50, 74, 98, 122],
+      [6, 30, 54, 78, 102, 126],
+      [6, 26, 52, 78, 104, 130],
+      [6, 30, 56, 82, 108, 134],
+      [6, 34, 60, 86, 112, 138],
+      [6, 30, 58, 86, 114, 142],
+      [6, 34, 62, 90, 118, 146],
+      [6, 30, 54, 78, 102, 126, 150],
+      [6, 24, 50, 76, 102, 128, 154],
+      [6, 28, 54, 80, 106, 132, 158],
+      [6, 32, 58, 84, 110, 136, 162],
+      [6, 26, 54, 82, 110, 138, 166],
+      [6, 30, 58, 86, 114, 142, 170]
+    ];
+    var G15 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
+    var G18 = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
+    var G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+
+    var _this = {};
+
+    var getBCHDigit = function(data) {
+      var digit = 0;
+      while (data != 0) {
+        digit += 1;
+        data >>>= 1;
+      }
+      return digit;
+    };
+
+    _this.getBCHTypeInfo = function(data) {
+      var d = data << 10;
+      while (getBCHDigit(d) - getBCHDigit(G15) >= 0) {
+        d ^= (G15 << (getBCHDigit(d) - getBCHDigit(G15) ) );
+      }
+      return ( (data << 10) | d) ^ G15_MASK;
+    };
+
+    _this.getBCHTypeNumber = function(data) {
+      var d = data << 12;
+      while (getBCHDigit(d) - getBCHDigit(G18) >= 0) {
+        d ^= (G18 << (getBCHDigit(d) - getBCHDigit(G18) ) );
+      }
+      return (data << 12) | d;
+    };
+
+    _this.getPatternPosition = function(typeNumber) {
+      return PATTERN_POSITION_TABLE[typeNumber - 1];
+    };
+
+    _this.getMaskFunction = function(maskPattern) {
+
+      switch (maskPattern) {
+
+      case QRMaskPattern.PATTERN000 :
+        return function(i, j) { return (i + j) % 2 == 0; };
+      case QRMaskPattern.PATTERN001 :
+        return function(i, j) { return i % 2 == 0; };
+      case QRMaskPattern.PATTERN010 :
+        return function(i, j) { return j % 3 == 0; };
+      case QRMaskPattern.PATTERN011 :
+        return function(i, j) { return (i + j) % 3 == 0; };
+      case QRMaskPattern.PATTERN100 :
+        return function(i, j) { return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 == 0; };
+      case QRMaskPattern.PATTERN101 :
+        return function(i, j) { return (i * j) % 2 + (i * j) % 3 == 0; };
+      case QRMaskPattern.PATTERN110 :
+        return function(i, j) { return ( (i * j) % 2 + (i * j) % 3) % 2 == 0; };
+      case QRMaskPattern.PATTERN111 :
+        return function(i, j) { return ( (i * j) % 3 + (i + j) % 2) % 2 == 0; };
+
+      default :
+        throw 'bad maskPattern:' + maskPattern;
+      }
+    };
+
+    _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
+      var a = qrPolynomial([1], 0);
+      for (var i = 0; i < errorCorrectLength; i += 1) {
+        a = a.multiply(qrPolynomial([1, QRMath.gexp(i)], 0) );
+      }
+      return a;
+    };
+
+    _this.getLengthInBits = function(mode, type) {
+
+      if (1 <= type && type < 10) {
+
+        // 1 - 9
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 10;
+        case QRMode.MODE_ALPHA_NUM : return 9;
+        case QRMode.MODE_8BIT_BYTE : return 8;
+        case QRMode.MODE_KANJI     : return 8;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 27) {
+
+        // 10 - 26
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 12;
+        case QRMode.MODE_ALPHA_NUM : return 11;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 10;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 41) {
+
+        // 27 - 40
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 14;
+        case QRMode.MODE_ALPHA_NUM : return 13;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 12;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else {
+        throw 'type:' + type;
+      }
+    };
+
+    _this.getLostPoint = function(qrcode) {
+
+      var moduleCount = qrcode.getModuleCount();
+
+      var lostPoint = 0;
+
+      // LEVEL1
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount; col += 1) {
+
+          var sameCount = 0;
+          var dark = qrcode.isDark(row, col);
+
+          for (var r = -1; r <= 1; r += 1) {
+
+            if (row + r < 0 || moduleCount <= row + r) {
+              continue;
+            }
+
+            for (var c = -1; c <= 1; c += 1) {
+
+              if (col + c < 0 || moduleCount <= col + c) {
+                continue;
+              }
+
+              if (r == 0 && c == 0) {
+                continue;
+              }
+
+              if (dark == qrcode.isDark(row + r, col + c) ) {
+                sameCount += 1;
+              }
+            }
+          }
+
+          if (sameCount > 5) {
+            lostPoint += (3 + sameCount - 5);
+          }
+        }
+      };
+
+      // LEVEL2
+
+      for (var row = 0; row < moduleCount - 1; row += 1) {
+        for (var col = 0; col < moduleCount - 1; col += 1) {
+          var count = 0;
+          if (qrcode.isDark(row, col) ) count += 1;
+          if (qrcode.isDark(row + 1, col) ) count += 1;
+          if (qrcode.isDark(row, col + 1) ) count += 1;
+          if (qrcode.isDark(row + 1, col + 1) ) count += 1;
+          if (count == 0 || count == 4) {
+            lostPoint += 3;
+          }
+        }
+      }
+
+      // LEVEL3
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount - 6; col += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row, col + 1)
+              &&  qrcode.isDark(row, col + 2)
+              &&  qrcode.isDark(row, col + 3)
+              &&  qrcode.isDark(row, col + 4)
+              && !qrcode.isDark(row, col + 5)
+              &&  qrcode.isDark(row, col + 6) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount - 6; row += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row + 1, col)
+              &&  qrcode.isDark(row + 2, col)
+              &&  qrcode.isDark(row + 3, col)
+              &&  qrcode.isDark(row + 4, col)
+              && !qrcode.isDark(row + 5, col)
+              &&  qrcode.isDark(row + 6, col) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      // LEVEL4
+
+      var darkCount = 0;
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount; row += 1) {
+          if (qrcode.isDark(row, col) ) {
+            darkCount += 1;
+          }
+        }
+      }
+
+      var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+      lostPoint += ratio * 10;
+
+      return lostPoint;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // QRMath
+  //---------------------------------------------------------------------
+
+  var QRMath = function() {
+
+    var EXP_TABLE = new Array(256);
+    var LOG_TABLE = new Array(256);
+
+    // initialize tables
+    for (var i = 0; i < 8; i += 1) {
+      EXP_TABLE[i] = 1 << i;
+    }
+    for (var i = 8; i < 256; i += 1) {
+      EXP_TABLE[i] = EXP_TABLE[i - 4]
+        ^ EXP_TABLE[i - 5]
+        ^ EXP_TABLE[i - 6]
+        ^ EXP_TABLE[i - 8];
+    }
+    for (var i = 0; i < 255; i += 1) {
+      LOG_TABLE[EXP_TABLE[i] ] = i;
+    }
+
+    var _this = {};
+
+    _this.glog = function(n) {
+
+      if (n < 1) {
+        throw 'glog(' + n + ')';
+      }
+
+      return LOG_TABLE[n];
+    };
+
+    _this.gexp = function(n) {
+
+      while (n < 0) {
+        n += 255;
+      }
+
+      while (n >= 256) {
+        n -= 255;
+      }
+
+      return EXP_TABLE[n];
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrPolynomial
+  //---------------------------------------------------------------------
+
+  function qrPolynomial(num, shift) {
+
+    if (typeof num.length == 'undefined') {
+      throw num.length + '/' + shift;
+    }
+
+    var _num = function() {
+      var offset = 0;
+      while (offset < num.length && num[offset] == 0) {
+        offset += 1;
+      }
+      var _num = new Array(num.length - offset + shift);
+      for (var i = 0; i < num.length - offset; i += 1) {
+        _num[i] = num[i + offset];
+      }
+      return _num;
+    }();
+
+    var _this = {};
+
+    _this.getAt = function(index) {
+      return _num[index];
+    };
+
+    _this.getLength = function() {
+      return _num.length;
+    };
+
+    _this.multiply = function(e) {
+
+      var num = new Array(_this.getLength() + e.getLength() - 1);
+
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        for (var j = 0; j < e.getLength(); j += 1) {
+          num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i) ) + QRMath.glog(e.getAt(j) ) );
+        }
+      }
+
+      return qrPolynomial(num, 0);
+    };
+
+    _this.mod = function(e) {
+
+      if (_this.getLength() - e.getLength() < 0) {
+        return _this;
+      }
+
+      var ratio = QRMath.glog(_this.getAt(0) ) - QRMath.glog(e.getAt(0) );
+
+      var num = new Array(_this.getLength() );
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        num[i] = _this.getAt(i);
+      }
+
+      for (var i = 0; i < e.getLength(); i += 1) {
+        num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i) ) + ratio);
+      }
+
+      // recursive call
+      return qrPolynomial(num, 0).mod(e);
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // QRRSBlock
+  //---------------------------------------------------------------------
+
+  var QRRSBlock = function() {
+
+    var RS_BLOCK_TABLE = [
+
+      // L
+      // M
+      // Q
+      // H
+
+      // 1
+      [1, 26, 19],
+      [1, 26, 16],
+      [1, 26, 13],
+      [1, 26, 9],
+
+      // 2
+      [1, 44, 34],
+      [1, 44, 28],
+      [1, 44, 22],
+      [1, 44, 16],
+
+      // 3
+      [1, 70, 55],
+      [1, 70, 44],
+      [2, 35, 17],
+      [2, 35, 13],
+
+      // 4
+      [1, 100, 80],
+      [2, 50, 32],
+      [2, 50, 24],
+      [4, 25, 9],
+
+      // 5
+      [1, 134, 108],
+      [2, 67, 43],
+      [2, 33, 15, 2, 34, 16],
+      [2, 33, 11, 2, 34, 12],
+
+      // 6
+      [2, 86, 68],
+      [4, 43, 27],
+      [4, 43, 19],
+      [4, 43, 15],
+
+      // 7
+      [2, 98, 78],
+      [4, 49, 31],
+      [2, 32, 14, 4, 33, 15],
+      [4, 39, 13, 1, 40, 14],
+
+      // 8
+      [2, 121, 97],
+      [2, 60, 38, 2, 61, 39],
+      [4, 40, 18, 2, 41, 19],
+      [4, 40, 14, 2, 41, 15],
+
+      // 9
+      [2, 146, 116],
+      [3, 58, 36, 2, 59, 37],
+      [4, 36, 16, 4, 37, 17],
+      [4, 36, 12, 4, 37, 13],
+
+      // 10
+      [2, 86, 68, 2, 87, 69],
+      [4, 69, 43, 1, 70, 44],
+      [6, 43, 19, 2, 44, 20],
+      [6, 43, 15, 2, 44, 16],
+
+      // 11
+      [4, 101, 81],
+      [1, 80, 50, 4, 81, 51],
+      [4, 50, 22, 4, 51, 23],
+      [3, 36, 12, 8, 37, 13],
+
+      // 12
+      [2, 116, 92, 2, 117, 93],
+      [6, 58, 36, 2, 59, 37],
+      [4, 46, 20, 6, 47, 21],
+      [7, 42, 14, 4, 43, 15],
+
+      // 13
+      [4, 133, 107],
+      [8, 59, 37, 1, 60, 38],
+      [8, 44, 20, 4, 45, 21],
+      [12, 33, 11, 4, 34, 12],
+
+      // 14
+      [3, 145, 115, 1, 146, 116],
+      [4, 64, 40, 5, 65, 41],
+      [11, 36, 16, 5, 37, 17],
+      [11, 36, 12, 5, 37, 13],
+
+      // 15
+      [5, 109, 87, 1, 110, 88],
+      [5, 65, 41, 5, 66, 42],
+      [5, 54, 24, 7, 55, 25],
+      [11, 36, 12, 7, 37, 13],
+
+      // 16
+      [5, 122, 98, 1, 123, 99],
+      [7, 73, 45, 3, 74, 46],
+      [15, 43, 19, 2, 44, 20],
+      [3, 45, 15, 13, 46, 16],
+
+      // 17
+      [1, 135, 107, 5, 136, 108],
+      [10, 74, 46, 1, 75, 47],
+      [1, 50, 22, 15, 51, 23],
+      [2, 42, 14, 17, 43, 15],
+
+      // 18
+      [5, 150, 120, 1, 151, 121],
+      [9, 69, 43, 4, 70, 44],
+      [17, 50, 22, 1, 51, 23],
+      [2, 42, 14, 19, 43, 15],
+
+      // 19
+      [3, 141, 113, 4, 142, 114],
+      [3, 70, 44, 11, 71, 45],
+      [17, 47, 21, 4, 48, 22],
+      [9, 39, 13, 16, 40, 14],
+
+      // 20
+      [3, 135, 107, 5, 136, 108],
+      [3, 67, 41, 13, 68, 42],
+      [15, 54, 24, 5, 55, 25],
+      [15, 43, 15, 10, 44, 16],
+
+      // 21
+      [4, 144, 116, 4, 145, 117],
+      [17, 68, 42],
+      [17, 50, 22, 6, 51, 23],
+      [19, 46, 16, 6, 47, 17],
+
+      // 22
+      [2, 139, 111, 7, 140, 112],
+      [17, 74, 46],
+      [7, 54, 24, 16, 55, 25],
+      [34, 37, 13],
+
+      // 23
+      [4, 151, 121, 5, 152, 122],
+      [4, 75, 47, 14, 76, 48],
+      [11, 54, 24, 14, 55, 25],
+      [16, 45, 15, 14, 46, 16],
+
+      // 24
+      [6, 147, 117, 4, 148, 118],
+      [6, 73, 45, 14, 74, 46],
+      [11, 54, 24, 16, 55, 25],
+      [30, 46, 16, 2, 47, 17],
+
+      // 25
+      [8, 132, 106, 4, 133, 107],
+      [8, 75, 47, 13, 76, 48],
+      [7, 54, 24, 22, 55, 25],
+      [22, 45, 15, 13, 46, 16],
+
+      // 26
+      [10, 142, 114, 2, 143, 115],
+      [19, 74, 46, 4, 75, 47],
+      [28, 50, 22, 6, 51, 23],
+      [33, 46, 16, 4, 47, 17],
+
+      // 27
+      [8, 152, 122, 4, 153, 123],
+      [22, 73, 45, 3, 74, 46],
+      [8, 53, 23, 26, 54, 24],
+      [12, 45, 15, 28, 46, 16],
+
+      // 28
+      [3, 147, 117, 10, 148, 118],
+      [3, 73, 45, 23, 74, 46],
+      [4, 54, 24, 31, 55, 25],
+      [11, 45, 15, 31, 46, 16],
+
+      // 29
+      [7, 146, 116, 7, 147, 117],
+      [21, 73, 45, 7, 74, 46],
+      [1, 53, 23, 37, 54, 24],
+      [19, 45, 15, 26, 46, 16],
+
+      // 30
+      [5, 145, 115, 10, 146, 116],
+      [19, 75, 47, 10, 76, 48],
+      [15, 54, 24, 25, 55, 25],
+      [23, 45, 15, 25, 46, 16],
+
+      // 31
+      [13, 145, 115, 3, 146, 116],
+      [2, 74, 46, 29, 75, 47],
+      [42, 54, 24, 1, 55, 25],
+      [23, 45, 15, 28, 46, 16],
+
+      // 32
+      [17, 145, 115],
+      [10, 74, 46, 23, 75, 47],
+      [10, 54, 24, 35, 55, 25],
+      [19, 45, 15, 35, 46, 16],
+
+      // 33
+      [17, 145, 115, 1, 146, 116],
+      [14, 74, 46, 21, 75, 47],
+      [29, 54, 24, 19, 55, 25],
+      [11, 45, 15, 46, 46, 16],
+
+      // 34
+      [13, 145, 115, 6, 146, 116],
+      [14, 74, 46, 23, 75, 47],
+      [44, 54, 24, 7, 55, 25],
+      [59, 46, 16, 1, 47, 17],
+
+      // 35
+      [12, 151, 121, 7, 152, 122],
+      [12, 75, 47, 26, 76, 48],
+      [39, 54, 24, 14, 55, 25],
+      [22, 45, 15, 41, 46, 16],
+
+      // 36
+      [6, 151, 121, 14, 152, 122],
+      [6, 75, 47, 34, 76, 48],
+      [46, 54, 24, 10, 55, 25],
+      [2, 45, 15, 64, 46, 16],
+
+      // 37
+      [17, 152, 122, 4, 153, 123],
+      [29, 74, 46, 14, 75, 47],
+      [49, 54, 24, 10, 55, 25],
+      [24, 45, 15, 46, 46, 16],
+
+      // 38
+      [4, 152, 122, 18, 153, 123],
+      [13, 74, 46, 32, 75, 47],
+      [48, 54, 24, 14, 55, 25],
+      [42, 45, 15, 32, 46, 16],
+
+      // 39
+      [20, 147, 117, 4, 148, 118],
+      [40, 75, 47, 7, 76, 48],
+      [43, 54, 24, 22, 55, 25],
+      [10, 45, 15, 67, 46, 16],
+
+      // 40
+      [19, 148, 118, 6, 149, 119],
+      [18, 75, 47, 31, 76, 48],
+      [34, 54, 24, 34, 55, 25],
+      [20, 45, 15, 61, 46, 16]
+    ];
+
+    var qrRSBlock = function(totalCount, dataCount) {
+      var _this = {};
+      _this.totalCount = totalCount;
+      _this.dataCount = dataCount;
+      return _this;
+    };
+
+    var _this = {};
+
+    var getRsBlockTable = function(typeNumber, errorCorrectionLevel) {
+
+      switch(errorCorrectionLevel) {
+      case QRErrorCorrectionLevel.L :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+      case QRErrorCorrectionLevel.M :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+      case QRErrorCorrectionLevel.Q :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+      case QRErrorCorrectionLevel.H :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+      default :
+        return undefined;
+      }
+    };
+
+    _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
+
+      var rsBlock = getRsBlockTable(typeNumber, errorCorrectionLevel);
+
+      if (typeof rsBlock == 'undefined') {
+        throw 'bad rs block @ typeNumber:' + typeNumber +
+            '/errorCorrectionLevel:' + errorCorrectionLevel;
+      }
+
+      var length = rsBlock.length / 3;
+
+      var list = [];
+
+      for (var i = 0; i < length; i += 1) {
+
+        var count = rsBlock[i * 3 + 0];
+        var totalCount = rsBlock[i * 3 + 1];
+        var dataCount = rsBlock[i * 3 + 2];
+
+        for (var j = 0; j < count; j += 1) {
+          list.push(qrRSBlock(totalCount, dataCount) );
+        }
+      }
+
+      return list;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrBitBuffer
+  //---------------------------------------------------------------------
+
+  var qrBitBuffer = function() {
+
+    var _buffer = [];
+    var _length = 0;
+
+    var _this = {};
+
+    _this.getBuffer = function() {
+      return _buffer;
+    };
+
+    _this.getAt = function(index) {
+      var bufIndex = Math.floor(index / 8);
+      return ( (_buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+    };
+
+    _this.put = function(num, length) {
+      for (var i = 0; i < length; i += 1) {
+        _this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+      }
+    };
+
+    _this.getLengthInBits = function() {
+      return _length;
+    };
+
+    _this.putBit = function(bit) {
+
+      var bufIndex = Math.floor(_length / 8);
+      if (_buffer.length <= bufIndex) {
+        _buffer.push(0);
+      }
+
+      if (bit) {
+        _buffer[bufIndex] |= (0x80 >>> (_length % 8) );
+      }
+
+      _length += 1;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrNumber
+  //---------------------------------------------------------------------
+
+  var qrNumber = function(data) {
+
+    var _mode = QRMode.MODE_NUMBER;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _data;
+
+      var i = 0;
+
+      while (i + 2 < data.length) {
+        buffer.put(strToNum(data.substring(i, i + 3) ), 10);
+        i += 3;
+      }
+
+      if (i < data.length) {
+        if (data.length - i == 1) {
+          buffer.put(strToNum(data.substring(i, i + 1) ), 4);
+        } else if (data.length - i == 2) {
+          buffer.put(strToNum(data.substring(i, i + 2) ), 7);
+        }
+      }
+    };
+
+    var strToNum = function(s) {
+      var num = 0;
+      for (var i = 0; i < s.length; i += 1) {
+        num = num * 10 + chatToNum(s.charAt(i) );
+      }
+      return num;
+    };
+
+    var chatToNum = function(c) {
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      }
+      throw 'illegal char :' + c;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrAlphaNum
+  //---------------------------------------------------------------------
+
+  var qrAlphaNum = function(data) {
+
+    var _mode = QRMode.MODE_ALPHA_NUM;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var s = _data;
+
+      var i = 0;
+
+      while (i + 1 < s.length) {
+        buffer.put(
+          getCode(s.charAt(i) ) * 45 +
+          getCode(s.charAt(i + 1) ), 11);
+        i += 2;
+      }
+
+      if (i < s.length) {
+        buffer.put(getCode(s.charAt(i) ), 6);
+      }
+    };
+
+    var getCode = function(c) {
+
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      } else if ('A' <= c && c <= 'Z') {
+        return c.charCodeAt(0) - 'A'.charCodeAt(0) + 10;
+      } else {
+        switch (c) {
+        case ' ' : return 36;
+        case '$' : return 37;
+        case '%' : return 38;
+        case '*' : return 39;
+        case '+' : return 40;
+        case '-' : return 41;
+        case '.' : return 42;
+        case '/' : return 43;
+        case ':' : return 44;
+        default :
+          throw 'illegal char :' + c;
+        }
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qr8BitByte
+  //---------------------------------------------------------------------
+
+  var qr8BitByte = function(data) {
+
+    var _mode = QRMode.MODE_8BIT_BYTE;
+    var _data = data;
+    var _bytes = qrcode.stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _bytes.length;
+    };
+
+    _this.write = function(buffer) {
+      for (var i = 0; i < _bytes.length; i += 1) {
+        buffer.put(_bytes[i], 8);
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrKanji
+  //---------------------------------------------------------------------
+
+  var qrKanji = function(data) {
+
+    var _mode = QRMode.MODE_KANJI;
+    var _data = data;
+
+    var stringToBytes = qrcode.stringToBytesFuncs['SJIS'];
+    if (!stringToBytes) {
+      throw 'sjis not supported.';
+    }
+    !function(c, code) {
+      // self test for sjis support.
+      var test = stringToBytes(c);
+      if (test.length != 2 || ( (test[0] << 8) | test[1]) != code) {
+        throw 'sjis not supported.';
+      }
+    }('\u53cb', 0x9746);
+
+    var _bytes = stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return ~~(_bytes.length / 2);
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _bytes;
+
+      var i = 0;
+
+      while (i + 1 < data.length) {
+
+        var c = ( (0xff & data[i]) << 8) | (0xff & data[i + 1]);
+
+        if (0x8140 <= c && c <= 0x9FFC) {
+          c -= 0x8140;
+        } else if (0xE040 <= c && c <= 0xEBBF) {
+          c -= 0xC140;
+        } else {
+          throw 'illegal char at ' + (i + 1) + '/' + c;
+        }
+
+        c = ( (c >>> 8) & 0xff) * 0xC0 + (c & 0xff);
+
+        buffer.put(c, 13);
+
+        i += 2;
+      }
+
+      if (i < data.length) {
+        throw 'illegal char at ' + (i + 1);
+      }
+    };
+
+    return _this;
+  };
+
+  //=====================================================================
+  // GIF Support etc.
+  //
+
+  //---------------------------------------------------------------------
+  // byteArrayOutputStream
+  //---------------------------------------------------------------------
+
+  var byteArrayOutputStream = function() {
+
+    var _bytes = [];
+
+    var _this = {};
+
+    _this.writeByte = function(b) {
+      _bytes.push(b & 0xff);
+    };
+
+    _this.writeShort = function(i) {
+      _this.writeByte(i);
+      _this.writeByte(i >>> 8);
+    };
+
+    _this.writeBytes = function(b, off, len) {
+      off = off || 0;
+      len = len || b.length;
+      for (var i = 0; i < len; i += 1) {
+        _this.writeByte(b[i + off]);
+      }
+    };
+
+    _this.writeString = function(s) {
+      for (var i = 0; i < s.length; i += 1) {
+        _this.writeByte(s.charCodeAt(i) );
+      }
+    };
+
+    _this.toByteArray = function() {
+      return _bytes;
+    };
+
+    _this.toString = function() {
+      var s = '';
+      s += '[';
+      for (var i = 0; i < _bytes.length; i += 1) {
+        if (i > 0) {
+          s += ',';
+        }
+        s += _bytes[i];
+      }
+      s += ']';
+      return s;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64EncodeOutputStream
+  //---------------------------------------------------------------------
+
+  var base64EncodeOutputStream = function() {
+
+    var _buffer = 0;
+    var _buflen = 0;
+    var _length = 0;
+    var _base64 = '';
+
+    var _this = {};
+
+    var writeEncoded = function(b) {
+      _base64 += String.fromCharCode(encode(b & 0x3f) );
+    };
+
+    var encode = function(n) {
+      if (n < 0) {
+        // error.
+      } else if (n < 26) {
+        return 0x41 + n;
+      } else if (n < 52) {
+        return 0x61 + (n - 26);
+      } else if (n < 62) {
+        return 0x30 + (n - 52);
+      } else if (n == 62) {
+        return 0x2b;
+      } else if (n == 63) {
+        return 0x2f;
+      }
+      throw 'n:' + n;
+    };
+
+    _this.writeByte = function(n) {
+
+      _buffer = (_buffer << 8) | (n & 0xff);
+      _buflen += 8;
+      _length += 1;
+
+      while (_buflen >= 6) {
+        writeEncoded(_buffer >>> (_buflen - 6) );
+        _buflen -= 6;
+      }
+    };
+
+    _this.flush = function() {
+
+      if (_buflen > 0) {
+        writeEncoded(_buffer << (6 - _buflen) );
+        _buffer = 0;
+        _buflen = 0;
+      }
+
+      if (_length % 3 != 0) {
+        // padding
+        var padlen = 3 - _length % 3;
+        for (var i = 0; i < padlen; i += 1) {
+          _base64 += '=';
+        }
+      }
+    };
+
+    _this.toString = function() {
+      return _base64;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64DecodeInputStream
+  //---------------------------------------------------------------------
+
+  var base64DecodeInputStream = function(str) {
+
+    var _str = str;
+    var _pos = 0;
+    var _buffer = 0;
+    var _buflen = 0;
+
+    var _this = {};
+
+    _this.read = function() {
+
+      while (_buflen < 8) {
+
+        if (_pos >= _str.length) {
+          if (_buflen == 0) {
+            return -1;
+          }
+          throw 'unexpected end of file./' + _buflen;
+        }
+
+        var c = _str.charAt(_pos);
+        _pos += 1;
+
+        if (c == '=') {
+          _buflen = 0;
+          return -1;
+        } else if (c.match(/^\s$/) ) {
+          // ignore if whitespace.
+          continue;
+        }
+
+        _buffer = (_buffer << 6) | decode(c.charCodeAt(0) );
+        _buflen += 6;
+      }
+
+      var n = (_buffer >>> (_buflen - 8) ) & 0xff;
+      _buflen -= 8;
+      return n;
+    };
+
+    var decode = function(c) {
+      if (0x41 <= c && c <= 0x5a) {
+        return c - 0x41;
+      } else if (0x61 <= c && c <= 0x7a) {
+        return c - 0x61 + 26;
+      } else if (0x30 <= c && c <= 0x39) {
+        return c - 0x30 + 52;
+      } else if (c == 0x2b) {
+        return 62;
+      } else if (c == 0x2f) {
+        return 63;
+      } else {
+        throw 'c:' + c;
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // gifImage (B/W)
+  //---------------------------------------------------------------------
+
+  var gifImage = function(width, height) {
+
+    var _width = width;
+    var _height = height;
+    var _data = new Array(width * height);
+
+    var _this = {};
+
+    _this.setPixel = function(x, y, pixel) {
+      _data[y * _width + x] = pixel;
+    };
+
+    _this.write = function(out) {
+
+      //---------------------------------
+      // GIF Signature
+
+      out.writeString('GIF87a');
+
+      //---------------------------------
+      // Screen Descriptor
+
+      out.writeShort(_width);
+      out.writeShort(_height);
+
+      out.writeByte(0x80); // 2bit
+      out.writeByte(0);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Global Color Map
+
+      // black
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+
+      // white
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+
+      //---------------------------------
+      // Image Descriptor
+
+      out.writeString(',');
+      out.writeShort(0);
+      out.writeShort(0);
+      out.writeShort(_width);
+      out.writeShort(_height);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Local Color Map
+
+      //---------------------------------
+      // Raster Data
+
+      var lzwMinCodeSize = 2;
+      var raster = getLZWRaster(lzwMinCodeSize);
+
+      out.writeByte(lzwMinCodeSize);
+
+      var offset = 0;
+
+      while (raster.length - offset > 255) {
+        out.writeByte(255);
+        out.writeBytes(raster, offset, 255);
+        offset += 255;
+      }
+
+      out.writeByte(raster.length - offset);
+      out.writeBytes(raster, offset, raster.length - offset);
+      out.writeByte(0x00);
+
+      //---------------------------------
+      // GIF Terminator
+      out.writeString(';');
+    };
+
+    var bitOutputStream = function(out) {
+
+      var _out = out;
+      var _bitLength = 0;
+      var _bitBuffer = 0;
+
+      var _this = {};
+
+      _this.write = function(data, length) {
+
+        if ( (data >>> length) != 0) {
+          throw 'length over';
+        }
+
+        while (_bitLength + length >= 8) {
+          _out.writeByte(0xff & ( (data << _bitLength) | _bitBuffer) );
+          length -= (8 - _bitLength);
+          data >>>= (8 - _bitLength);
+          _bitBuffer = 0;
+          _bitLength = 0;
+        }
+
+        _bitBuffer = (data << _bitLength) | _bitBuffer;
+        _bitLength = _bitLength + length;
+      };
+
+      _this.flush = function() {
+        if (_bitLength > 0) {
+          _out.writeByte(_bitBuffer);
+        }
+      };
+
+      return _this;
+    };
+
+    var getLZWRaster = function(lzwMinCodeSize) {
+
+      var clearCode = 1 << lzwMinCodeSize;
+      var endCode = (1 << lzwMinCodeSize) + 1;
+      var bitLength = lzwMinCodeSize + 1;
+
+      // Setup LZWTable
+      var table = lzwTable();
+
+      for (var i = 0; i < clearCode; i += 1) {
+        table.add(String.fromCharCode(i) );
+      }
+      table.add(String.fromCharCode(clearCode) );
+      table.add(String.fromCharCode(endCode) );
+
+      var byteOut = byteArrayOutputStream();
+      var bitOut = bitOutputStream(byteOut);
+
+      // clear code
+      bitOut.write(clearCode, bitLength);
+
+      var dataIndex = 0;
+
+      var s = String.fromCharCode(_data[dataIndex]);
+      dataIndex += 1;
+
+      while (dataIndex < _data.length) {
+
+        var c = String.fromCharCode(_data[dataIndex]);
+        dataIndex += 1;
+
+        if (table.contains(s + c) ) {
+
+          s = s + c;
+
+        } else {
+
+          bitOut.write(table.indexOf(s), bitLength);
+
+          if (table.size() < 0xfff) {
+
+            if (table.size() == (1 << bitLength) ) {
+              bitLength += 1;
+            }
+
+            table.add(s + c);
+          }
+
+          s = c;
+        }
+      }
+
+      bitOut.write(table.indexOf(s), bitLength);
+
+      // end code
+      bitOut.write(endCode, bitLength);
+
+      bitOut.flush();
+
+      return byteOut.toByteArray();
+    };
+
+    var lzwTable = function() {
+
+      var _map = {};
+      var _size = 0;
+
+      var _this = {};
+
+      _this.add = function(key) {
+        if (_this.contains(key) ) {
+          throw 'dup key:' + key;
+        }
+        _map[key] = _size;
+        _size += 1;
+      };
+
+      _this.size = function() {
+        return _size;
+      };
+
+      _this.indexOf = function(key) {
+        return _map[key];
+      };
+
+      _this.contains = function(key) {
+        return typeof _map[key] != 'undefined';
+      };
+
+      return _this;
+    };
+
+    return _this;
+  };
+
+  var createDataURL = function(width, height, getPixel) {
+    var gif = gifImage(width, height);
+    for (var y = 0; y < height; y += 1) {
+      for (var x = 0; x < width; x += 1) {
+        gif.setPixel(x, y, getPixel(x, y) );
+      }
+    }
+
+    var b = byteArrayOutputStream();
+    gif.write(b);
+
+    var base64 = base64EncodeOutputStream();
+    var bytes = b.toByteArray();
+    for (var i = 0; i < bytes.length; i += 1) {
+      base64.writeByte(bytes[i]);
+    }
+    base64.flush();
+
+    return 'data:image/gif;base64,' + base64;
+  };
+
+  //---------------------------------------------------------------------
+  // returns qrcode function.
+
+  return qrcode;
+}();
+
+// multibyte support
+!function() {
+
+  qrcode.stringToBytesFuncs['UTF-8'] = function(s) {
+    // http://stackoverflow.com/questions/18729405/how-to-convert-utf8-string-to-byte-array
+    function toUTF8Array(str) {
+      var utf8 = [];
+      for (var i=0; i < str.length; i++) {
+        var charcode = str.charCodeAt(i);
+        if (charcode < 0x80) utf8.push(charcode);
+        else if (charcode < 0x800) {
+          utf8.push(0xc0 | (charcode >> 6),
+              0x80 | (charcode & 0x3f));
+        }
+        else if (charcode < 0xd800 || charcode >= 0xe000) {
+          utf8.push(0xe0 | (charcode >> 12),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+        // surrogate pair
+        else {
+          i++;
+          // UTF-16 encodes 0x10000-0x10FFFF by
+          // subtracting 0x10000 and splitting the
+          // 20 bits of 0x0-0xFFFFF into two halves
+          charcode = 0x10000 + (((charcode & 0x3ff)<<10)
+            | (str.charCodeAt(i) & 0x3ff));
+          utf8.push(0xf0 | (charcode >>18),
+              0x80 | ((charcode>>12) & 0x3f),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+      }
+      return utf8;
+    }
+    return toUTF8Array(s);
+  };
+
+}();
+
+(function (factory) {
+  if (typeof define === 'function' && define.amd) {
+      define([], factory);
+  } else if (typeof exports === 'object') {
+      module.exports = factory();
+  }
+}(function () {
+    return qrcode;
+}));
+
+</script>
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  // Database Firebase đã nối SePay webhook qua Make (node /giao_dich_sepay).
+  var DB = "https://xdkiot-default-rtdb.firebaseio.com";
+  var BOXES = ["tu1", "tu2"];
+  var BOX_LABEL = { tu1: "Hộp 1", tu2: "Hộp 2" };
+  var data = { tu: {}, don: {}, sepay: {} };
+  var connOk = false;
+  var refreshing = false;
+  var matching = false;
+  // Số điện thoại người nhận đang đăng nhập (chỉ giữ trong phiên mở trang này).
+  var currentUser = null;
+  // Tài khoản shipper đang đăng nhập + hồ sơ (ngân hàng nhận tiền) lấy từ
+  // /taiKhoanShipper/<sdt> — cũng chỉ giữ trong phiên mở trang này. Đơn hàng
+  // nằm trên Firebase nên đóng tab rồi mở lại, đăng nhập lại là thấy đơn cũ.
+  var currentShipper = null;
+  var currentShipperProfile = null;
+  // App ngân hàng người nhận đã chọn cho từng đơn (giữ qua các lần tự làm mới danh sách).
+  var payAppChoice = {};
+  // Mốc lần bấm "kiểm tra lại" gần nhất mà vẫn chưa thấy giao dịch SePay nào mới
+  // cho từng đơn (chỉ giữ trong phiên mở trang, không ghi lên Firebase) — dùng
+  // để hiện dòng "Đã kiểm tra lúc …" ngay trong khối thanh toán của đơn đó.
+  var lastCheckNoTx = {};
+  // Thu hồi hàng quá hạn: mã đơn đang chờ shipper xác nhận thu hồi, và các
+  // đơn đã mở hộp thu hồi đang chờ bấm "Đã lấy hàng lại" (chỉ trong phiên).
+  var reclaimConfirm = null;
+  var reclaimOpen = {};
+
+  function fb(path, method, body){
+    // Chuẩn hoá path: luôn bắt đầu bằng "/" để URL thành ...app/don.json
+    if(!path) path = "/";
+    else if(path.charAt(0) !== "/") path = "/" + path;
+    var opts = { method: method || "GET", cache: "no-store" };
+    if(body !== undefined){
+      opts.headers = { "Content-Type": "application/json" };
+      opts.body = JSON.stringify(body);
+    }
+    return fetch(DB + path + ".json", opts).then(function(r){
+      if(!r.ok) throw new Error("Firebase trả HTTP " + r.status);
+      return r.json();
+    });
+  }
+  // Ánh xạ hộp -> chân điều khiển trên nút /led/state (cùng database xdkiot):
+  // Hộp 1 -> PIN1, Hộp 2 -> PIN2.
+  var LED_PIN = { tu1: "PIN1", tu2: "PIN2" };
+  // Xung mở khóa: PATCH 1 vào /led/state rồi giữ tối đa 60 giây mới tự PATCH 0.
+  // Trong lúc chân đang 1, giao diện chỗ vừa mở hộp hiện nút "Đóng": bấm vào là
+  // ghi 0 ngay và hủy bộ đếm tự tắt. Chỉ được gọi khi mở hộp THÀNH CÔNG (đúng OTP).
+  // Trả về true CHỈ khi PATCH 1 thành công thật; lỗi ghi chân LED trả false để nơi
+  // gọi báo riêng — lỗi này không chặn thao tác mở hộp chính (lenhMo).
+  var LED_HOLD_MS = 60000;
+  // Trạng thái xung đang chạy theo chân: { pin: { timer, tick, div, deadline } }
+  var ledPulse = {};
+  function hideLedClose(st){
+    if(st && st.div){
+      var host = $(st.div);
+      if(host) host.innerHTML = "";
+    }
+  }
+  function showLedClose(box, divId, st){
+    var host = $(divId);
+    if(!host) return;
+    host.innerHTML = "";
+    var bar = document.createElement("div");
+    bar.className = "led-bar";
+    var lbl = document.createElement("span");
+    lbl.className = "led-lbl";
+    lbl.textContent = (BOX_LABEL[box] || box) + " đang mở";
+    var time = document.createElement("span");
+    time.className = "led-time";
+    lbl.appendChild(document.createTextNode(" · "));
+    lbl.appendChild(time);
+    st.timeEl = time;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn small";
+    btn.textContent = "Đóng";
+    btn.addEventListener("click", function(){ closeLed(box); });
+    bar.appendChild(lbl);
+    bar.appendChild(btn);
+    host.appendChild(bar);
+  }
+  function tickLed(st){
+    if(!st.timeEl) return;
+    var left = Math.max(0, Math.ceil((st.deadline - Date.now()) / 1000));
+    st.timeEl.textContent = "tự đóng sau " + left + "s";
+  }
+  // Bấm "Đóng": ghi 0 ngay vào đúng chân, hủy cả hai bộ đếm, ẩn thanh nút.
+  function closeLed(box){
+    var pin = LED_PIN[box];
+    if(!pin) return;
+    var st = ledPulse[pin];
+    if(st){
+      clearTimeout(st.timer);
+      clearInterval(st.tick);
+      hideLedClose(st);
+      delete ledPulse[pin];
+    }
+    var off = {}; off[pin] = 0;
+    fb("/led/state", "PATCH", off).catch(function(){});
+  }
+  function pulseLed(box, divId){
+    var pin = LED_PIN[box];
+    if(!pin) return Promise.resolve(false);
+    var on = {}; on[pin] = 1;
+    return fb("/led/state", "PATCH", on).then(function(){
+      // Mở lại cùng hộp khi xung cũ còn chạy: hủy đếm cũ, tính lại 60 giây từ đầu.
+      var prev = ledPulse[pin];
+      if(prev){
+        clearTimeout(prev.timer);
+        clearInterval(prev.tick);
+        hideLedClose(prev);
+      }
+      var st = { div: divId, deadline: Date.now() + LED_HOLD_MS, timer: null, tick: null, timeEl: null };
+      st.timer = setTimeout(function(){
+        clearInterval(st.tick);
+        var off = {}; off[pin] = 0;
+        fb("/led/state", "PATCH", off).catch(function(){});
+        if(ledPulse[pin] === st){
+          hideLedClose(st);
+          delete ledPulse[pin];
+        }
+      }, LED_HOLD_MS);
+      ledPulse[pin] = st;
+      if(divId){
+        showLedClose(box, divId, st);
+        tickLed(st);
+        st.tick = setInterval(function(){ tickLed(st); }, 500);
+      }
+      return true;
+    }).catch(function(){ return false; });
+  }
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+    });
+  }
+  function fmt(n){ return Number(n || 0).toLocaleString("vi-VN") + " đ"; }
+  function fmtTime(ts){
+    if(!ts) return "—";
+    try { return new Date(ts).toLocaleString("vi-VN"); } catch(e){ return "—"; }
+  }
+  // Số điện thoại là tên tài khoản: bỏ khoảng trắng/dấu chấm/gạch, chuẩn hoá +84 (hoặc 84) về đầu 0.
+  function normPhone(s){
+    var t = String(s == null ? "" : s).replace(/[\s.\-]/g, "");
+    if(t.indexOf("+84") === 0) t = "0" + t.slice(3);
+    else if(/^84\d{9}$/.test(t)) t = "0" + t.slice(2);
+    return t;
+  }
+  // Số điện thoại Việt Nam hợp lệ: đúng 10 số, bắt đầu bằng 0.
+  function validPhone(p){ return /^0\d{9}$/.test(p); }
+  // Định danh người nhận của đơn: số điện thoại (đơn cũ có thể còn ở trường usernameNguoiNhan).
+  function recvId(d){ return d ? (d.soDienThoaiNguoiNhan || d.usernameNguoiNhan || "") : ""; }
+  /* ---------- Thanh toán VietQR: tài khoản nhận tiền lấy TỪ ĐƠN (shipper tự nhập khi tạo đơn) ---------- */
+  // Danh sách ngân hàng hỗ trợ: code = mã VietQR, bin = mã BIN, dl = mã dùng trong deeplink (ba=<stk>@<dl>).
+  var BANKS = {
+    VTB:  { label: "VietinBank",   bin: "970415", dl: "icb"  },
+    VCB:  { label: "Vietcombank",  bin: "970436", dl: "vcb"  },
+    MB:   { label: "MBBank",       bin: "970422", dl: "mb"   },
+    TCB:  { label: "Techcombank",  bin: "970407", dl: "tcb"  },
+    ACB:  { label: "ACB",          bin: "970416", dl: "acb"  },
+    BIDV: { label: "BIDV",         bin: "970418", dl: "bidv" },
+    VPB:  { label: "VPBank",       bin: "970432", dl: "vpb"  },
+    TPB:  { label: "TPBank",       bin: "970423", dl: "tpb"  },
+    VBA:  { label: "Agribank",     bin: "970405", dl: "vba"  },
+    OCB:  { label: "OCB",          bin: "970448", dl: "ocb"  }
+  };
+  // Tài khoản dự phòng cho đơn cũ tạo trước khi có tính năng shipper tự nhập ngân hàng.
+  var PAYEE_FALLBACK = { code: "VTB", bin: "970415", account: "101876666289", name: "DINH NGUYEN BAO", dl: "icb", label: "VietinBank" };
+  // Lấy thông tin nhận tiền của một đơn: ưu tiên thông tin shipper đã nhập trong đơn,
+  // đơn cũ chưa có thì dùng tài khoản dự phòng như bản trước.
+  function payeeOf(d){
+    if(d && d.soTaiKhoanNhan && d.maBIN){
+      var b = BANKS[d.maNganHang] || {};
+      return {
+        code: d.maNganHang || "",
+        bin: String(d.maBIN),
+        account: String(d.soTaiKhoanNhan),
+        name: d.tenChuTaiKhoan || "",
+        dl: b.dl || String(d.maNganHang || "").toLowerCase(),
+        label: b.label || d.maNganHang || ""
+      };
+    }
+    return PAYEE_FALLBACK;
+  }
+  // Chuẩn hoá tên chủ tài khoản: bỏ dấu tiếng Việt, viết hoa (đúng định dạng in trên thẻ/tài khoản ngân hàng).
+  function normHolderName(s){
+    var t = String(s == null ? "" : s).replace(/đ/g, "d").replace(/Đ/g, "D");
+    try { t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); } catch(e){}
+    return t.toUpperCase().replace(/\s+/g, " ").trim();
+  }
+  function tlv(id, value){ return id + String(value.length).padStart(2, "0") + value; }
+  // CRC16-CCITT (đa thức 0x1021, khởi tạo 0xFFFF) theo chuẩn EMVCo.
+  function crc16Ccitt(str){
+    var crc = 0xFFFF;
+    for(var i = 0; i < str.length; i++){
+      crc ^= (str.charCodeAt(i) & 0xFF) << 8;
+      for(var b = 0; b < 8; b++){
+        crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+        crc &= 0xFFFF;
+      }
+    }
+    return ("0000" + crc.toString(16).toUpperCase()).slice(-4);
+  }
+  // Nội dung chuyển khoản chuẩn của đơn: "SEVQR <mã đơn>" (ví dụ "SEVQR DH003").
+  // Theo ghi chú trong SePay, giao dịch cần mang dấu SEVQR kèm mã đơn để được
+  // nhận diện — nên QR và deeplink của đơn đều tự điền sẵn đúng nội dung này.
+  function transferContent(code){ return "SEVQR " + String(code || ""); }
+  // Payload VietQR động chuẩn EMVCo: tài khoản nhận = thông tin shipper trong đơn,
+  // số tiền = đúng tiền hàng (soTien) của đơn, nội dung (trường 62/08 addInfo) = "SEVQR <mã đơn>".
+  // Trường 38/02 dùng "QRIBFTTA" (chuyển tiền tới SỐ TÀI KHOẢN) — không dùng "QRCTRN"
+  // (mã đó dành cho chuyển tới SỐ THẺ; app ngân hàng như MB Bank kiểm tra chặt sẽ từ chối mã sai dịch vụ).
+  // Quét bằng app ngân hàng/MoMo là ra đúng số tiền, đúng tài khoản của shipper và đúng nội dung SEVQR.
+  function buildVietQRPayload(amount, code, payee){
+    var beneficiary = tlv("00", payee.bin) + tlv("01", payee.account);
+    var merchant = tlv("00", "A000000727") + tlv("01", beneficiary) + tlv("02", "QRIBFTTA");
+    var p = tlv("00", "01") + tlv("01", "12") + tlv("38", merchant)
+      + tlv("53", "704") + tlv("54", String(Math.round(Number(amount))))
+      + tlv("58", "VN") + tlv("59", normHolderName(payee.name))
+      + tlv("62", tlv("08", transferContent(code)));
+    p += "6304";
+    return p + crc16Ccitt(p);
+  }
+  // Vẽ mã QR ngay trong trang bằng thư viện nhúng sẵn — không tải ảnh từ bên ngoài.
+  function drawVietQR(canvas, amount, code, payee){
+    try {
+      if(typeof qrcode !== "function") throw new Error("NO_QR_LIB");
+      var qr = qrcode(0, "M");
+      qr.addData(buildVietQRPayload(amount, code, payee));
+      qr.make();
+      var count = qr.getModuleCount();
+      var quiet = 2;
+      var total = count + quiet * 2;
+      var scale = Math.max(2, Math.floor(280 / total));
+      var size = total * scale;
+      canvas.width = size; canvas.height = size;
+      var ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = "#000000";
+      for(var r = 0; r < count; r++){
+        for(var c = 0; c < count; c++){
+          if(qr.isDark(r, c)) ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+        }
+      }
+    } catch(e){
+      var fbEl = document.createElement("div");
+      fbEl.className = "qr-fallback";
+      fbEl.textContent = "Không hiện QR — chuyển tay vào " + payee.label + " " + payee.account + ".";
+      canvas.replaceWith(fbEl);
+    }
+  }
+  // Deeplink mở app ngân hàng theo file test-chuyen-tien.html: ba = <số tài khoản>@<mã ngân hàng viết thường> của shipper trong đơn,
+  // tn (nội dung chuyển khoản) = "SEVQR <mã đơn>" — cùng nội dung với trường 62/08 của mã QR.
+  function vietqrDeepLink(app, amount, code, payee){
+    var returnUrl = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : "https://www.vietqr.io/deeplink";
+    var params = new URLSearchParams({
+      app: app, ba: payee.account + "@" + payee.dl,
+      am: String(Math.round(Number(amount))), tn: transferContent(code), url: returnUrl
+    });
+    return "https://dl.vietqr.io/pay?" + params.toString();
+  }
+  // Băm mật khẩu bằng SHA-256 kèm muối riêng — Firebase chỉ lưu mã băm, không lưu mật khẩu thô.
+  function sha256Hex(str){
+    if(window.crypto && crypto.subtle && crypto.subtle.digest){
+      return crypto.subtle.digest("SHA-256", new TextEncoder().encode(str)).then(function(buf){
+        return Array.prototype.map.call(new Uint8Array(buf), function(b){
+          return ("0" + b.toString(16)).slice(-2);
+        }).join("");
+      });
+    }
+    // Dự phòng khi không có WebCrypto: băm lặp đơn giản (chỉ để bản demo chạy được).
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for(var i = 0; i < str.length; i++){
+      var ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return Promise.resolve((h2 >>> 0).toString(16) + (h1 >>> 0).toString(16));
+  }
+  // PBKDF2-HMAC-SHA-256 với 200.000 vòng lặp: hàm băm chậm chuyên cho mật khẩu,
+  // khiến việc dò ngược mã băm ngoại tuyến tốn kém hơn rất nhiều so với SHA-256 thuần.
+  function pbkdf2Hex(password, salt){
+    if(window.crypto && crypto.subtle && crypto.subtle.importKey && crypto.subtle.deriveBits){
+      var enc = new TextEncoder();
+      return crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]).then(function(key){
+        return crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode(salt), iterations: 200000, hash: "SHA-256" }, key, 256);
+      }).then(function(bits){
+        return Array.prototype.map.call(new Uint8Array(bits), function(b){
+          return ("0" + b.toString(16)).slice(-2);
+        }).join("");
+      });
+    }
+    // Dự phòng: lặp SHA-256 nhiều vòng khi không có WebCrypto.
+    var h = Promise.resolve(salt + ":" + password);
+    for(var i = 0; i < 5000; i++){
+      (function(prev){ h = prev.then(function(v){ return sha256Hex(v); }); })(h);
+    }
+    return h;
+  }
+  function randomSalt(){
+    var s = "";
+    var chars = "abcdef0123456789";
+    for(var i = 0; i < 16; i++) s += chars.charAt(Math.floor(Math.random() * chars.length));
+    return s;
+  }
+  function otp6(exclude){
+    var c = String(Math.floor(100000 + Math.random() * 900000));
+    var guard = 0;
+    while(exclude && c === String(exclude) && guard < 10){ c = String(Math.floor(100000 + Math.random() * 900000)); guard++; }
+    return c;
+  }
+  function showMsg(id, text, kind){
+    var m = $(id); if(!m) return;
+    m.textContent = text; m.className = "msg show " + kind;
+  }
+  // Cách đơn được xác nhận thanh toán: "thu_cong" = shipper bấm, "sepay" = tự khớp
+  // theo nội dung chứa mã đơn "SEVQR <mã đơn>" và số tiền bằng đúng tiền hàng.
+  function payMethodLabel(d){
+    if(!d) return "";
+    if(d.cachXacNhan === "thu_cong") return "thủ công";
+    if(d.cachXacNhan === "sepay") return "SePay";
+    // Đơn cũ chưa có trường cachXacNhan: suy ra từ mã giao dịch SePay.
+    if(d.maGiaoDichSePay) return "SePay";
+    return "";
+  }
+  // Nội dung của một giao dịch SePay trong /giao_dich_sepay: Make/SePay có thể
+  // ghi ở nhiều tên trường khác nhau tuỳ cấu hình — đọc tất cả các tên quen thuộc
+  // và gộp lại (viết hoa, bỏ khoảng trắng thừa) để tìm mã đơn trong đó.
+  function sepayTxContent(tx){
+    if(!tx) return "";
+    var keys = ["noiDung", "noi_dung", "noiDungChuyenKhoan", "content", "description", "moTa", "transferContent", "transactionContent", "remark", "ghiChu"];
+    var parts = [];
+    keys.forEach(function(k){
+      if(tx[k] != null && String(tx[k]).trim() !== "") parts.push(String(tx[k]));
+    });
+    // Dự phòng: nếu không có trường nào ở trên, quét mọi giá trị dạng chuỗi của
+    // giao dịch để không bỏ sót nội dung do Make đặt tên trường khác.
+    if(!parts.length){
+      Object.keys(tx).forEach(function(k){
+        if(typeof tx[k] === "string" && tx[k].trim() !== "") parts.push(tx[k]);
+      });
+    }
+    return parts.join(" ").toUpperCase().replace(/\s+/g, " ").trim();
+  }
+  function fmtClock(ts){
+    if(!ts) return "—";
+    try { return new Date(ts).toLocaleTimeString("vi-VN"); } catch(e){ return "—"; }
+  }
+  /* ---------- Kho lưu video unbox: Supabase Storage ----------
+     Project Supabase của chính người dùng; khóa publishable là khóa công
+     khai (vốn đã nhúng trong trang web WHAT WE HAVE công khai), chỉ dùng
+     cho hai header apikey và Authorization. Bucket "unbox-videos" là
+     bucket Public có policy cho phép thêm file. */
+  var SUPABASE_URL = "https://kqjmmxcfjpmttmksjmky.supabase.co";
+  var SUPABASE_KEY = "sb_publishable_1E3QytXOJuYCGnoSr1SBjQ_a9DufCuq";
+  var SUPABASE_BUCKET = "unbox-videos";
+  var SUPABASE_PUBLIC_PREFIX = SUPABASE_URL + "/storage/v1/object/public/" + SUPABASE_BUCKET + "/";
+  // Dòng tra cứu video unbox trong chi tiết đơn (cả hai vùng, kể cả đơn đã
+  // hoàn thành): chỉ hiện khi đơn có trường videoUnbox do trang ghi lên
+  // /don/<mã đơn> lúc người nhận dừng quay. Nếu đơn có linkVideo (link
+  // công khai trên Supabase Storage) thì hiện trình phát nhúng phát ngay
+  // từ link đó; nếu chưa có thì file video chỉ nằm trên thiết bị đã quay.
+  function videoLineHtml(d){
+    if(!d || !d.videoUnbox || !d.videoUnbox.tenFile) return "";
+    var v = d.videoUnbox;
+    var when = v.quayLuc ? fmtTime(v.quayLuc) : "—";
+    var dur = (v.thoiLuongGiay != null && v.thoiLuongGiay !== "") ? " · " + esc(v.thoiLuongGiay) + " giây" : "";
+    var link = "";
+    if(typeof v.linkVideo === "string"
+      && v.linkVideo.indexOf(SUPABASE_PUBLIC_PREFIX) === 0){
+      link = v.linkVideo;
+    }
+    if(link){
+      return '<div class="video-line">Video unbox: <b>' + esc(v.tenFile) + '</b> · quay lúc ' + esc(when) + dur
+        + '<video class="video-embed" controls playsinline preload="metadata" src="' + esc(link) + '"></video>'
+        + '<div class="video-note"><a href="' + esc(link) + '" target="_blank" rel="noopener">Mở video</a> · Video lưu trên Supabase Storage.</div></div>';
+    }
+    return '<div class="video-line">Video unbox: <b>' + esc(v.tenFile) + '</b> · quay lúc ' + esc(when) + dur
+      + '<div class="video-note">File video lưu trên thiết bị đã quay.</div></div>';
+  }
+  /* ---------- Báo lại cho người nhận khi giao dịch KHÔNG khớp ----------
+     Thuần hiển thị phía client, tính lại mỗi lượt render (vòng đối chiếu ~3
+     giây): KHÔNG đổi logic khớp, KHÔNG ghi thêm gì lên Firebase, KHÔNG đổi
+     trạng thái đơn. Chỉ tìm trong /giao_dich_sepay một giao dịch phát sinh từ
+     lúc đơn bắt đầu chờ thanh toán, chưa dùng cho đơn nào, KHÔNG khớp đơn này
+     nhưng có dấu hiệu liên quan:
+       - nội dung chứa mã đơn hoặc chứa "SEVQR", hoặc
+       - số tiền bằng đúng tiền hàng nhưng nội dung chưa đúng mẫu, hoặc
+       - số tiền lệch so với tiền hàng (chuyển thiếu / chuyển thừa / chuyển
+         một phần).
+     Trả về giao dịch liên quan MỚI NHẤT kèm lý do cụ thể, hoặc null. */
+  function findMismatch(code, d){
+    if(!d || d.soTien == null) return null;
+    var startMs = Number(d.choThanhToanLuc || d.daGuiLuc || d.taoLuc || 0);
+    if(!(startMs > 0)) return null;
+    var expected = Number(d.soTien);
+    var used = {};
+    Object.keys(data.don || {}).forEach(function(k){
+      var o = data.don[k];
+      if(o && o.maGiaoDichSePay) used[String(o.maGiaoDichSePay)] = true;
+    });
+    var ids = Object.keys(data.sepay || {}).sort(function(a, b){
+      var ta = sepayTxMs(data.sepay[a]) || 0, tb = sepayTxMs(data.sepay[b]) || 0;
+      return ta - tb || (a < b ? -1 : 1);
+    });
+    var found = null;
+    ids.forEach(function(id){
+      if(used[String(id)]) return;
+      var tx = data.sepay[id];
+      if(!tx) return;
+      var txMs = sepayTxMs(tx);
+      if(txMs == null || txMs < startMs) return;
+      var amt = Number(tx.soTien);
+      if(!isFinite(amt)) return;
+      var content = sepayTxContent(tx);
+      var hasCode = content.indexOf(String(code).toUpperCase()) !== -1;
+      var wantContent = transferContent(code).toUpperCase();
+      var hasWantContent = content.indexOf(wantContent) !== -1;
+      // Giao dịch này KHỚP đơn (nội dung đúng mẫu "SEVQR <mã đơn>" VÀ số tiền
+      // bằng đúng tiền hàng) thì không phải "không khớp" — bỏ qua, vòng đối
+      // chiếu sẽ tự xác nhận đơn.
+      var isMatch = hasWantContent && amt === expected;
+      if(isMatch) return;
+      var hasSevqr = content.indexOf("SEVQR") !== -1;
+      var related = hasCode || hasSevqr || amt === expected
+        || (amt > 0 && Math.abs(amt - expected) < Math.max(expected, 1));
+      if(!related) return;
+      var reasons = [];
+      if(amt < expected) reasons.push("còn thiếu " + fmt(expected - amt) + " so với tiền hàng " + fmt(expected));
+      else if(amt > expected) reasons.push("thừa " + fmt(amt - expected) + " so với tiền hàng " + fmt(expected));
+      if(!hasWantContent){
+        reasons.push("nội dung chưa đúng “" + transferContent(code) + "”" + (content ? " (nội dung giao dịch là “" + content + "”)" : " (giao dịch không có nội dung này)"));
+      }
+      if(!reasons.length) reasons.push("chưa đạt điều kiện khớp của đơn");
+      found = { id: id, txMs: txMs, amt: amt, reason: reasons.join("; ") };
+    });
+    return found;
+  }
+  // Số giao dịch SePay phát sinh từ lúc đơn bắt đầu chờ thanh toán (bất kể
+  // khớp hay không) — 0 nghĩa là SePay chưa ghi nhận khoản nào mới cho đơn.
+  function countNewTx(d){
+    if(!d) return 0;
+    var startMs = Number(d.choThanhToanLuc || d.daGuiLuc || d.taoLuc || 0);
+    if(!(startMs > 0)) return 0;
+    var n = 0;
+    Object.keys(data.sepay || {}).forEach(function(id){
+      var txMs = sepayTxMs(data.sepay[id]);
+      if(txMs != null && txMs >= startMs) n++;
+    });
+    return n;
+  }
+  function statusInfo(d){
+    switch(d.trangThai){
+      case "cho_gui": return { t: "Chờ gửi", c: "" };
+      case "dang_gui": return { t: "Đang mở", c: "" };
+      case "cho_thanh_toan": return { t: "Chờ thanh toán", c: "" };
+      case "da_thanh_toan": return { t: "Đã thanh toán", c: "blue" };
+      case "dang_lay": return { t: "Đang mở", c: "" };
+      case "hoan_thanh": return { t: "Hoàn thành", c: "green" };
+      case "da_thu_hoi": return { t: "Đã thu hồi", c: "red" };
+      default: return { t: d.trangThai || "—", c: "" };
+    }
+  }
+  function activeOrderForBox(boxId){
+    var codes = Object.keys(data.don || {});
+    for(var i = 0; i < codes.length; i++){
+      var d = data.don[codes[i]];
+      if(d && d.tuId === boxId && d.trangThai !== "hoan_thanh" && d.trangThai !== "da_thu_hoi") return { code: codes[i], don: d };
+    }
+    return null;
+  }
+  /* ---------- Hạn lấy hàng 48 giờ + thu hồi hàng (chống "bom hàng") ----------
+     Hạn lấy hàng = 48 giờ (2 ngày), tính từ mốc bắt đầu của giai đoạn hiện tại:
+       - Đơn chờ thanh toán: từ lúc shipper xác nhận đã bỏ hàng
+         (choThanhToanLuc).
+       - Đơn đã thanh toán: từ lúc thanh toán được xác nhận (thanhToanLuc —
+         cả đường SePay lẫn xác nhận tay đều ghi trường này; đơn cũ chưa có
+         thì lùi về mốc chờ thanh toán).
+     Quá hạn KHÔNG tự hủy đơn, KHÔNG tự mở hộp: người nhận vẫn lấy hàng
+     được bình thường nếu đến trước khi shipper bấm thu hồi. Chỉ khi đơn đã
+     quá hạn, shipper chủ đơn mới thấy nút "Lấy hàng lại" để mở hộp thu hồi
+     hàng; bấm "Đã lấy hàng lại" thì đơn kết thúc ở trạng thái da_thu_hoi,
+     hộp trống lại và mọi mã OTP của đơn hết hiệu lực. */
+  var PICKUP_LIMIT_MS = 48 * 60 * 60 * 1000;
+  function pickupDeadline(d){
+    if(!d) return null;
+    var base = 0;
+    if(d.trangThai === "cho_thanh_toan"){
+      base = Number(d.choThanhToanLuc || d.daGuiLuc || d.taoLuc || 0);
+    } else if(d.trangThai === "da_thanh_toan" || d.trangThai === "dang_lay"){
+      base = Number(d.thanhToanLuc || 0)
+        || Number(d.choThanhToanLuc || d.daGuiLuc || d.taoLuc || 0);
+    } else {
+      return null;
+    }
+    return base > 0 ? base + PICKUP_LIMIT_MS : null;
+  }
+  function isOverdue(d){
+    if(!d || (d.trangThai !== "cho_thanh_toan" && d.trangThai !== "da_thanh_toan")) return false;
+    var dl = pickupDeadline(d);
+    return dl != null && Date.now() > dl;
+  }
+  function deadlineHtml(d){
+    var dl = pickupDeadline(d);
+    if(dl == null) return "";
+    var over = isOverdue(d);
+    return '<div class="deadline' + (over ? " over" : "") + '">Hạn lấy hàng: <b>' + esc(fmtTime(dl)) + '</b>'
+      + (over ? '<span class="over-tag">Quá hạn</span>' : '') + '</div>';
+  }
+  function sortedCodes(){
+    return Object.keys(data.don || {}).sort(function(a, b){
+      var da = data.don[a] || {}, db = data.don[b] || {};
+      return (da.taoLuc || 0) - (db.taoLuc || 0) || (a < b ? -1 : 1);
+    });
+  }
+
+  /* ---------- Điều hướng: màn hình đăng nhập chung -> đúng một giao diện theo vai trò ---------- */
+  function showScreen(name){
+    $("screenAuth").classList.toggle("hidden", name !== "auth");
+    $("screenShipper").classList.toggle("hidden", name !== "shipper");
+    $("screenReceiver").classList.toggle("hidden", name !== "receiver");
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- Render: hộp (chỉ trong vùng shipper) ---------- */
+  function renderBoxes(){
+    var html = "";
+    BOXES.forEach(function(b){
+      var occ = activeOrderForBox(b);
+      html += '<div class="box' + (occ ? " busy" : "") + '">'
+        + '<div class="box-top"><span class="box-name">' + BOX_LABEL[b] + '</span>'
+        + '<span class="pill' + (occ ? " busy" : "") + '">' + (occ ? "Có đơn" : "Trống") + '</span></div>'
+        + '<div class="box-id">/' + b + '</div>'
+        + '</div>';
+    });
+    $("boxes").innerHTML = html;
+
+    var sel = $("inBox");
+    var cur = sel.value;
+    var opts = "";
+    var anyFree = false;
+    BOXES.forEach(function(b){
+      var occ = activeOrderForBox(b);
+      if(!occ) anyFree = true;
+      opts += '<option value="' + b + '"' + (occ ? " disabled" : "") + '>'
+        + BOX_LABEL[b] + (occ ? " — có đơn" : " — trống") + '</option>';
+    });
+    if(!anyFree) opts = '<option value="">Hết hộp trống</option>' + opts;
+    sel.innerHTML = opts;
+    if(cur && !activeOrderForBox(cur)) sel.value = cur;
+  }
+
+  /* ---------- Render: vùng shipper — xác nhận bỏ hàng + theo dõi đơn ---------- */
+  function renderPendingSend(){
+    var html = "";
+    sortedCodes().forEach(function(code){
+      var d = data.don[code];
+      if(!d || d.trangThai !== "dang_gui") return;
+      // Chỉ hiện đơn của đúng shipper đang đăng nhập.
+      if(!currentShipper || d.sdtShipper !== currentShipper) return;
+      html += '<div class="confirm"><div class="c-title">' + esc(BOX_LABEL[d.tuId] || d.tuId) + ' · Đơn ' + esc(code) + '</div>'
+        + ''
+        + '<button class="btn" data-deposit="' + esc(code) + '">Đã gửi</button></div>';
+    });
+    $("pendingSend").innerHTML = html;
+    $("pendingSend").querySelectorAll("[data-deposit]").forEach(function(b){
+      b.addEventListener("click", function(){ confirmDeposit(b.getAttribute("data-deposit")); });
+    });
+  }
+
+  function renderShipperOrders(){
+    var html = "";
+    sortedCodes().forEach(function(code){
+      var d = data.don[code];
+      if(!d) return;
+      // Chỉ hiện đơn có sdtShipper trùng tài khoản đang đăng nhập. Đơn test cũ
+      // không có trường sdtShipper thì không thuộc về shipper nào — không hiện.
+      if(!currentShipper || d.sdtShipper !== currentShipper) return;
+      var st = statusInfo(d);
+      html += '<div class="row-item"><div class="who"><b>' + esc(code) + ' · ' + esc(d.tenHang) + '</b>'
+        + '<span>' + esc(BOX_LABEL[d.tuId] || d.tuId || "—") + ' · ' + esc(recvId(d)) + ' · ' + fmt(d.soTien) + '</span></div>'
+        + '<span class="st ' + st.c + '">' + esc(st.t) + '</span></div>'
+        + videoLineHtml(d)
+        + deadlineHtml(d);
+      if(d.trangThai === "cho_thanh_toan"){
+        html += '<div class="transfer"><div class="t-title">Cần chuyển</div>'
+          + '<div class="t-row"><span class="k">Số tiền</span><span class="v mono unique">' + fmt(d.soTien) + '</span></div>'
+          + '<div class="t-row"><span class="k">Nội dung</span><span class="v mono">' + esc(transferContent(code)) + '</span></div>'
+          + '</div>'
+          + '<div class="confirm"><div class="c-title">Đã nhận tiền?</div>'
+          + ''
+          + '<button class="btn" data-confirm-pay="' + esc(code) + '">Xác nhận</button></div>';
+      } else if(d.trangThai === "da_thanh_toan"){
+        if(d.cachXacNhan === "thu_cong"){
+          html += '<div class="transfer"><div class="t-title">Đã thanh toán</div>'
+            + '<div class="t-note">Lúc ' + esc(fmtTime(d.thanhToanLuc)) + '</div></div>';
+        } else {
+          html += '<div class="transfer"><div class="t-title">Đã thanh toán</div>'
+            + '<div class="t-note">SePay · ' + esc(fmtTime(d.thanhToanLuc)) + '</div></div>';
+        }
+      } else if(d.trangThai === "dang_lay"){
+        html += '<div class="transfer"><div class="t-note">Đã mở — chờ lấy hàng.</div></div>';
+      } else if(d.trangThai === "da_thu_hoi"){
+        html += '<div class="transfer"><div class="t-note">Đã thu hồi hàng lúc ' + esc(fmtTime(d.thuHoiLuc)) + ' — hộp đã trống lại.</div></div>';
+      }
+      // Nút thu hồi chỉ hiện khi đơn ĐÃ QUÁ HẠN lấy hàng (chờ thanh toán quá
+      // hạn hoặc đã thanh toán quá hạn), chưa hoàn thành — và danh sách này
+      // vốn chỉ chứa đơn của đúng shipper đang đăng nhập.
+      if(isOverdue(d) && (d.trangThai === "cho_thanh_toan" || d.trangThai === "da_thanh_toan")){
+        html += reclaimHtml(code);
+      }
+    });
+    $("shipperOrders").innerHTML = html || '<p class="empty">Chưa có đơn.</p>';
+    $("shipperOrders").querySelectorAll("[data-confirm-pay]").forEach(function(b){
+      b.addEventListener("click", function(){
+        b.disabled = true; b.textContent = "Đang lưu…";
+        confirmPaymentManual(b.getAttribute("data-confirm-pay"));
+      });
+    });
+    $("shipperOrders").querySelectorAll("[data-reclaim]").forEach(function(b){
+      b.addEventListener("click", function(){
+        reclaimConfirm = b.getAttribute("data-reclaim");
+        renderShipperOrders();
+      });
+    });
+    $("shipperOrders").querySelectorAll("[data-reclaim-no]").forEach(function(b){
+      b.addEventListener("click", function(){
+        reclaimConfirm = null;
+        renderShipperOrders();
+      });
+    });
+    $("shipperOrders").querySelectorAll("[data-reclaim-yes]").forEach(function(b){
+      b.addEventListener("click", function(){
+        b.disabled = true; b.textContent = "Đang mở hộp…";
+        startReclaim(b.getAttribute("data-reclaim-yes"));
+      });
+    });
+    $("shipperOrders").querySelectorAll("[data-reclaim-done]").forEach(function(b){
+      b.addEventListener("click", function(){
+        b.disabled = true; b.textContent = "Đang lưu…";
+        completeReclaim(b.getAttribute("data-reclaim-done"));
+      });
+    });
+  }
+
+  /* ---------- Shipper: thu hồi hàng của đơn đã quá hạn lấy hàng ----------
+     Ba bước, tất cả đều đọc lại đơn mới nhất và kiểm tra shipper đang đăng
+     nhập đúng là chủ đơn trước khi ghi:
+       1) Bấm "Lấy hàng lại" -> hiện hộp xác nhận ngay trong đơn
+          (reclaimHtml): nêu rõ hộp sẽ mở để thu hồi, đơn kết thúc, hộp
+          trống lại; nếu đơn đã thanh toán thì hoàn tiền do shipper tự thỏa
+          thuận với người nhận, hệ thống không tự hoàn.
+       2) Xác nhận -> mở hộp của đơn đúng như mọi lần mở khác: ghi
+          lenhMo=1 vào hộp của đơn và phát xung /led/state vào đúng chân
+          PIN của hộp đó, giữ 60 giây kèm nút "Đóng" (pulseLed).
+       3) Shipper lấy hàng xong bấm "Đã lấy hàng lại" -> đơn chuyển
+          da_thu_hoi, hộp được giải phóng (donDangChua=null, lenhMo=0),
+          OTP nhận của đơn bị vô hiệu nên người nhận không lấy mã được nữa. */
+  function reclaimHtml(code){
+    if(reclaimOpen[code]){
+      return '<div class="confirm"><div class="c-title">Đang thu hồi · Đơn ' + esc(code) + '</div>'
+        + '<div class="c-sub">Hộp đã mở — lấy hàng ra, đóng cửa hộp rồi bấm nút bên dưới.</div>'
+        + '<button class="btn" data-reclaim-done="' + esc(code) + '">Đã lấy hàng lại</button></div>';
+    }
+    if(reclaimConfirm === code){
+      return '<div class="confirm"><div class="c-title">Lấy hàng lại · Đơn ' + esc(code) + '?</div>'
+        + '<div class="c-sub">Hộp sẽ mở để bạn thu hồi hàng. Đơn sẽ kết thúc, hộp trống lại cho đơn khác. Nếu đơn đã thanh toán, việc hoàn tiền do bạn thỏa thuận với người nhận — hệ thống không tự hoàn tiền.</div>'
+        + '<button class="btn" data-reclaim-yes="' + esc(code) + '">Xác nhận mở hộp thu hồi</button>'
+        + '<button class="btn ghost" data-reclaim-no="' + esc(code) + '">Hủy</button></div>';
+    }
+    return '<div class="confirm"><div class="c-title">Đơn đã quá hạn lấy hàng</div>'
+      + '<button class="btn ghost" data-reclaim="' + esc(code) + '">Lấy hàng lại</button></div>';
+  }
+  function startReclaim(code){
+    if(!currentShipper){ showMsg("msgShipperOrders", "Cần đăng nhập shipper.", "err"); return; }
+    fb("/don/" + code).then(function(latest){
+      var d = latest || data.don[code];
+      if(!d){ showMsg("msgShipperOrders", "Không thấy đơn " + code + ".", "err"); refresh(); return null; }
+      if(d.sdtShipper !== currentShipper){
+        showMsg("msgShipperOrders", "Đơn " + code + " không phải của bạn.", "err"); refresh(); return null;
+      }
+      if(d.trangThai === "hoan_thanh" || d.trangThai === "da_thu_hoi"){
+        showMsg("msgShipperOrders", "Đơn " + code + " đã kết thúc.", "info"); refresh(); return null;
+      }
+      if(!isOverdue(d)){
+        showMsg("msgShipperOrders", "Đơn " + code + " chưa quá hạn lấy hàng.", "info"); refresh(); return null;
+      }
+      var box = d.tuId;
+      reclaimConfirm = null;
+      return Promise.all([ fb("/" + box + "/lenhMo", "PUT", 1), pulseLed(box, "closeReclaim") ]).then(function(res){
+        reclaimOpen[code] = true;
+        var ledOk = !!(res && res[1]);
+        showMsg("msgShipperOrders", ledOk
+          ? "Đã mở " + (BOX_LABEL[box] || box) + " để thu hồi · Đơn " + code
+          : "Đã mở " + (BOX_LABEL[box] || box) + " để thu hồi · Đơn " + code + " (lỗi ghi chân LED)", ledOk ? "ok" : "info");
+        render();
+      });
+    }).catch(function(e){
+      showMsg("msgShipperOrders", "Lỗi thu hồi: " + e.message, "err");
+      refresh();
+    });
+  }
+  function completeReclaim(code){
+    if(!currentShipper){ showMsg("msgShipperOrders", "Cần đăng nhập shipper.", "err"); return; }
+    fb("/don/" + code).then(function(latest){
+      var d = latest || data.don[code];
+      if(!d){ showMsg("msgShipperOrders", "Không thấy đơn " + code + ".", "err"); refresh(); return null; }
+      if(d.sdtShipper !== currentShipper){
+        showMsg("msgShipperOrders", "Đơn " + code + " không phải của bạn.", "err"); refresh(); return null;
+      }
+      if(d.trangThai === "hoan_thanh" || d.trangThai === "da_thu_hoi"){
+        showMsg("msgShipperOrders", "Đơn " + code + " đã kết thúc.", "info"); refresh(); return null;
+      }
+      var box = d.tuId;
+      var patch = {
+        trangThai: "da_thu_hoi", thuHoiLuc: Date.now(),
+        otpNhan: null, otpNhanHetHan: 0, otpNhanDaDung: true, otpNhanSinhLuc: null
+      };
+      return fb("/don/" + code, "PATCH", patch).then(function(){
+        var cur = data.don[code] || {};
+        Object.keys(patch).forEach(function(k){ cur[k] = patch[k]; });
+        data.don[code] = cur;
+        delete reclaimOpen[code];
+        if(box) closeLed(box);
+        return box ? fb("/" + box, "PATCH", { donDangChua: null, lenhMo: 0 }) : null;
+      }).then(function(){
+        showMsg("msgShipperOrders", "Đã thu hồi hàng · Đơn " + code + " kết thúc, hộp trống lại.", "ok");
+        refresh();
+      });
+    }).catch(function(e){
+      showMsg("msgShipperOrders", "Lỗi thu hồi: " + e.message, "err");
+      refresh();
+    });
+  }
+
+  /* ---------- Shipper: xác nhận THỦ CÔNG đã nhận tiền (đường 1) ----------
+     Chỉ tác động khi đơn còn cho_thanh_toan. Đọc lại đơn mới nhất trước khi ghi
+     để nếu SePay vừa khớp trước thì không sinh lại OTP mới. */
+  function confirmPaymentManual(code){
+    if(!currentShipper){ showMsg("msgShipperOrders", "Cần đăng nhập shipper.", "err"); return; }
+    fb("/don/" + code).then(function(latest){
+      var d = latest || data.don[code];
+      if(!d){ showMsg("msgShipperOrders", "Không thấy đơn " + code + ".", "err"); refresh(); return; }
+      // Chỉ shipper chủ đơn mới xác nhận được tiền của đơn đó.
+      if(d.sdtShipper !== currentShipper){
+        showMsg("msgShipperOrders", "Đơn " + code + " không phải của bạn.", "err"); refresh(); return;
+      }
+      if(d.trangThai !== "cho_thanh_toan"){
+        showMsg("msgShipperOrders", "Đơn " + code + " đã xử lý rồi.", "info");
+        refresh(); return;
+      }
+      var now = Date.now();
+      var patch = {
+        daThanhToan: true, trangThai: "da_thanh_toan",
+        otpNhan: null, otpNhanHetHan: 0, otpNhanDaDung: false, otpNhanSinhLuc: null,
+        maGiaoDichSePay: null, thanhToanLuc: now,
+        cachXacNhan: "thu_cong", khopBang: null
+      };
+      return fb("/don/" + code, "PATCH", patch).then(function(){
+        var cur = data.don[code] || {};
+        Object.keys(patch).forEach(function(k){ cur[k] = patch[k]; });
+        data.don[code] = cur;
+        showMsg("msgShipperOrders", "Đơn " + code + " đã thanh toán.", "ok");
+        refresh();
+      });
+    }).catch(function(e){
+      showMsg("msgShipperOrders", "Lỗi xác nhận: " + e.message, "err");
+      refresh();
+    });
+  }
+
+  /* ---------- Render: vùng người nhận ---------- */
+  function renderReceiver(){
+    if(!currentUser) return;
+    $("userNameLabel").textContent = currentUser;
+
+    var html = "";
+    sortedCodes().forEach(function(code){
+      var d = data.don[code];
+      if(!d) return;
+      // Chỉ hiện đơn được gán cho đúng số điện thoại đang đăng nhập.
+      if(normPhone(recvId(d)) !== currentUser) return;
+      var st = d.trangThai;
+      // Đơn chỉ hiện cho người nhận từ khi hàng đã vào hộp (chờ thanh toán trở đi).
+      if(st !== "cho_thanh_toan" && st !== "da_thanh_toan" && st !== "dang_lay" && st !== "hoan_thanh" && st !== "da_thu_hoi") return;
+      var sti = statusInfo(d);
+      var head = '<div class="who"><b>' + esc(d.tenHang) + '</b>'
+        + '<span>' + esc(BOX_LABEL[d.tuId] || d.tuId || "—") + ' · ' + fmt(d.soTien) + ' · <span class="code-tag">' + esc(code) + '</span></span></div>'
+        + '<span class="st ' + sti.c + '">' + esc(sti.t) + '</span>';
+      html += '<div class="row-item">' + head + '</div>'
+        + videoLineHtml(d)
+        + deadlineHtml(d);
+      if(st === "cho_thanh_toan"){
+        html += '<div class="transfer"><div class="t-title">Cần chuyển</div>'
+          + '<div class="t-row"><span class="k">Số tiền</span><span class="v mono unique">' + fmt(d.soTien) + '</span></div>'
+          + '<div class="t-row"><span class="k">Nội dung</span><span class="v mono">' + esc(transferContent(code)) + '</span></div>'
+          + '</div>';
+        // Báo lại cho người nhận nếu đã có giao dịch liên quan mà KHÔNG khớp:
+        // hiện ngay trong khối thanh toán, tự cập nhật mỗi lượt đối chiếu và
+        // tự biến mất khi đơn đã thanh toán (đơn rời trạng thái chờ).
+        var mm = findMismatch(code, d);
+        if(mm){
+          html += '<div class="mismatch"><div class="m-title">Chưa khớp</div>'
+            + '<div class="m-body"><b>' + esc(fmtTime(mm.txMs)) + '</b> · <b>' + esc(fmt(mm.amt)) + '</b> — chưa khớp: ' + esc(mm.reason) + '. Chuyển lại đúng <b>' + esc(fmt(d.soTien)) + '</b>, nội dung <b>' + esc(transferContent(code)) + '</b>, hoặc nhờ shipper xác nhận.</div></div>';
+        }
+        {
+          var payee = payeeOf(d);
+          var chosenApp = payAppChoice[code] || "icb";
+          var appOpts = [["mb", "MB Bank"], ["bidv", "BIDV SmartBanking"], ["icb", "VietinBank iPay"], ["acb", "ACB ONE"], ["ocb", "OCB OMNI"]].map(function(o){
+            return '<option value="' + o[0] + '"' + (chosenApp === o[0] ? " selected" : "") + '>' + o[1] + '</option>';
+          }).join("");
+          html += '<div class="pay-tools"><div class="pt-title">Thanh toán</div>'
+            + '<div class="pt-sub"><b>' + esc(payee.label) + '</b> · <b>' + esc(payee.account) + '</b> · <b>' + esc(payee.name) + '</b></div>'
+            + '<div class="qr-self"><div class="qr-frame"><canvas data-vqr="' + esc(code) + '" data-amount="' + Number(d.soTien) + '" width="264" height="264" role="img" aria-label="Mã QR thanh toán VietQR của đơn ' + esc(code) + '"></canvas></div></div>'
+            + '<div class="pay-app"><label for="appSel-' + esc(code) + '">App ngân hàng</label>'
+            + '<select id="appSel-' + esc(code) + '" data-appsel="' + esc(code) + '">' + appOpts + '</select>'
+            + '<button class="btn blue" type="button" data-openapp="' + esc(code) + '" data-amount="' + Number(d.soTien) + '">Mở app</button></div>'
+            + ''
+            + '<button class="btn ghost" type="button" data-recheck="' + esc(code) + '">Kiểm tra</button>'
+            + '</div>';
+          // Dòng báo lần kiểm tra lại gần nhất mà SePay chưa ghi nhận giao
+          // dịch nào mới (chỉ hiện khi chưa có giao dịch nào và chưa có cảnh
+          // báo không khớp — có giao dịch không khớp thì khối đỏ ở trên đã báo).
+          if(lastCheckNoTx[code] && !mm){
+            html += '<div class="checkline">Đã kiểm tra <b>' + esc(fmtClock(lastCheckNoTx[code])) + '</b> — chưa có giao dịch.</div>';
+          }
+        }
+      } else if(st === "da_thanh_toan"){
+        var methodNote = payMethodLabel(d) ? esc(payMethodLabel(d)) + ' · ' + esc(fmtTime(d.thanhToanLuc)) + '. ' : '';
+        var otpExpired = d.otpNhan && d.otpNhanHetHan && Date.now() > d.otpNhanHetHan && !d.otpNhanDaDung;
+        if(d.otpNhan && !otpExpired){
+          var remainMs = Math.max(0, Number(d.otpNhanHetHan) - Date.now());
+          var remainTxt = String(Math.floor(remainMs / 60000)).padStart(2, "0") + ":" + String(Math.floor((remainMs % 60000) / 1000)).padStart(2, "0");
+          html += '<div class="row-item"><div class="who"><b>OTP nhận</b>'
+            + '<span>' + methodNote + 'Còn <b data-countdown="' + Number(d.otpNhanHetHan) + '">' + remainTxt + '</b></span></div>'
+            + '<span class="otp-inline">' + esc(d.otpNhan) + '</span></div>';
+        } else if(otpExpired){
+          html += '<div class="transfer"><div class="t-title">Mã hết hạn</div>'
+            + '<div class="t-note">' + methodNote + 'Lấy mã mới bên dưới.</div>'
+            + '<button class="btn blue" type="button" data-get-otp="' + esc(code) + '">Lấy mã</button></div>';
+        } else {
+          html += '<div class="transfer"><div class="t-title">Đã thanh toán</div>'
+            + '<div class="t-note">' + methodNote + 'Đến tủ rồi lấy mã (hạn 10 phút).</div>'
+            + '<button class="btn blue" type="button" data-get-otp="' + esc(code) + '">Lấy mã</button></div>';
+        }
+      } else if(st === "dang_lay"){
+        html += '<div class="confirm"><div class="c-title">Đã mở · Đơn ' + esc(code) + '</div>'
+          + ''
+          + '<button class="btn blue" data-pickup="' + esc(code) + '">Đã lấy</button></div>';
+      } else if(st === "da_thu_hoi"){
+        // Đơn đã bị shipper thu hồi sau khi quá hạn lấy hàng: không còn nút
+        // lấy mã, mã OTP (nếu có) đã bị vô hiệu ở phía shipper.
+        html += '<div class="transfer"><div class="t-title">Shipper đã thu hồi hàng</div>'
+          + '<div class="t-note">Đơn quá hạn lấy hàng nên shipper đã lấy hàng lại khỏi hộp. Liên hệ shipper để thỏa thuận nhận hàng / hoàn tiền.</div></div>';
+      }
+    });
+    $("recvList").innerHTML = html || '<p class="empty">Chưa có đơn.</p>';
+    $("recvList").querySelectorAll("[data-pickup]").forEach(function(b){
+      b.addEventListener("click", function(){ confirmPickup(b.getAttribute("data-pickup")); });
+    });
+    $("recvList").querySelectorAll("[data-get-otp]").forEach(function(b){
+      b.addEventListener("click", function(){
+        b.disabled = true; b.textContent = "Đang lấy…";
+        requestPickupOtp(b.getAttribute("data-get-otp"));
+      });
+    });
+    // Vẽ QR thanh toán tự dựng trong trang cho từng đơn đang chờ thanh toán,
+    // dùng thông tin ngân hàng của shipper lưu trong chính đơn đó.
+    $("recvList").querySelectorAll("canvas[data-vqr]").forEach(function(cv){
+      var ocode = cv.getAttribute("data-vqr");
+      drawVietQR(cv, Number(cv.getAttribute("data-amount")), ocode, payeeOf(data.don[ocode]));
+    });
+    // Ghi nhớ app ngân hàng đã chọn cho từng đơn + nút mở app bằng deeplink VietQR.
+    $("recvList").querySelectorAll("[data-appsel]").forEach(function(sel){
+      sel.addEventListener("change", function(){ payAppChoice[sel.getAttribute("data-appsel")] = sel.value; });
+    });
+    $("recvList").querySelectorAll("[data-openapp]").forEach(function(b){
+      b.addEventListener("click", function(){
+        var ocode = b.getAttribute("data-openapp");
+        var sel = $("appSel-" + ocode);
+        var app = sel ? sel.value : (payAppChoice[ocode] || "icb");
+        window.location.href = vietqrDeepLink(app, Number(b.getAttribute("data-amount")), ocode, payeeOf(data.don[ocode]));
+      });
+    });
+    $("recvList").querySelectorAll("[data-recheck]").forEach(function(b){
+      b.addEventListener("click", function(){ recheckPayment(b.getAttribute("data-recheck"), b); });
+    });
+  }
+
+  /* ---------- Người nhận bấm "Tôi đã đến tủ — Lấy mã mở tủ" ----------
+     Mô hình chuyển tiền trước — đến nơi mới lấy mã: thanh toán được xác nhận
+     (SePay khớp hoặc shipper bấm xác nhận) KHÔNG sinh OTP nhận; đơn chỉ ở
+     trạng thái da_thanh_toan với otpNhan trống. Chỉ khi người nhận bấm nút
+     này — đơn còn da_thanh_toan và đúng tài khoản được gán đơn — hệ thống
+     MỚI sinh mã 6 số khác OTP gửi, hạn 10 phút TÍNH TỪ LÚC BẤM, dùng 1 lần.
+     Bấm lại khi mã cũ đã hết hạn sẽ ghi mã mới và vô hiệu mã cũ ngay, không
+     cần shipper xác nhận lại. */
+  function requestPickupOtp(code){
+    if(!currentUser){ showMsg("msgRecvList", "Cần đăng nhập.", "err"); return; }
+    fb("/don/" + code).then(function(latest){
+      var d = latest || data.don[code];
+      if(!d){ showMsg("msgRecvList", "Không thấy đơn " + code + ".", "err"); refresh(); return null; }
+      if(normPhone(recvId(d)) !== currentUser){
+        showMsg("msgRecvList", "Đơn " + code + " không phải của bạn.", "err"); refresh(); return null;
+      }
+      if(d.trangThai !== "da_thanh_toan" || !d.daThanhToan){
+        showMsg("msgRecvList", "Đơn " + code + " chưa sẵn sàng.", "info"); refresh(); return null;
+      }
+      if(d.otpNhanDaDung){
+        showMsg("msgRecvList", "Mã đơn " + code + " đã dùng.", "info"); refresh(); return null;
+      }
+      var otp = otp6(d.otpGui);
+      var now = Date.now();
+      var patch = { otpNhan: otp, otpNhanHetHan: now + 10 * 60 * 1000, otpNhanDaDung: false, otpNhanSinhLuc: now };
+      return fb("/don/" + code, "PATCH", patch).then(function(){
+        var cur = data.don[code] || {};
+        Object.keys(patch).forEach(function(k){ cur[k] = patch[k]; });
+        data.don[code] = cur;
+        render();
+        showMsg("msgRecvList", "Đã có mã — xem trong đơn " + code + ".", "ok");
+      });
+    }).catch(function(e){
+      showMsg("msgRecvList", "Lỗi lấy mã: " + e.message, "err");
+      refresh();
+    });
+  }
+
+  /* ---------- Người nhận bấm "Tôi đã chuyển tiền — kiểm tra lại ngay" ----------
+     Nút này TUYỆT ĐỐI không tự xác nhận thanh toán và không sinh OTP: nó chỉ
+     đọc lại /giao_dich_sepay rồi chạy lại đúng một vòng đối chiếu SePay
+     (khớp khi nội dung chứa "SEVQR <mã đơn>" VÀ số tiền bằng đúng tiền hàng
+     + giao dịch phát sinh từ lúc đơn chờ thanh toán + chưa dùng cho đơn
+     khác). Chưa khớp thì báo rõ là chưa thấy giao dịch. */
+  function recheckPayment(code, btn){
+    if(btn){ btn.disabled = true; btn.textContent = "Đang kiểm tra…"; }
+    showMsg("msgRecvList", "Đang kiểm tra…", "info");
+    Promise.all([fb("/don"), fb("/giao_dich_sepay")]).then(function(vals){
+      data.don = vals[0] || {};
+      data.sepay = vals[1] || {};
+      return matchPayments();
+    }).then(function(){
+      var d = data.don[code];
+      if(d && d.trangThai === "da_thanh_toan"){
+        delete lastCheckNoTx[code];
+        render();
+        showMsg("msgRecvList", "Đơn " + code + " đã thanh toán.", "ok");
+      } else {
+        // Chưa khớp: nếu SePay chưa ghi nhận BẤT KỲ giao dịch nào mới kể từ
+        // lúc đơn chờ thanh toán, ghi lại giờ kiểm tra để khối thanh toán của
+        // đơn hiện dòng "Đã kiểm tra lúc … — chưa thấy giao dịch nào từ
+        // SePay". Nếu đã có giao dịch (nhưng không khớp), xoá dòng này — khối
+        // cảnh báo không khớp trong đơn sẽ báo rõ giao dịch đó.
+        if(d && countNewTx(d) === 0) lastCheckNoTx[code] = Date.now();
+        else delete lastCheckNoTx[code];
+        render();
+        if(d && countNewTx(d) === 0){
+          showMsg("msgRecvList", "Chưa có giao dịch cho đơn " + code + ".", "info");
+        } else {
+          showMsg("msgRecvList", "Chưa khớp — xem trong đơn " + code + ".", "info");
+        }
+      }
+    }).catch(function(e){
+      showMsg("msgRecvList", "Lỗi kiểm tra: " + e.message, "err");
+      render();
+    });
+  }
+
+  /* ---------- Render: vùng shipper — cổng đăng nhập + nội dung khi đã đăng nhập ---------- */
+  // Điền sẵn thông tin ngân hàng nhận tiền từ hồ sơ tài khoản vào form tạo
+  // đơn. Chỉ gọi lúc đăng nhập/đăng ký xong (không gọi trong vòng render 3
+  // giây) để shipper vẫn sửa được thông tin cho từng đơn cụ thể.
+  function applyShipperProfile(){
+    var p = currentShipperProfile;
+    if(!p) return;
+    if(p.maNganHang) $("inBank").value = p.maNganHang;
+    if(p.soTaiKhoan) $("inBankAccount").value = p.soTaiKhoan;
+    if(p.tenChuTaiKhoan) $("inBankName").value = p.tenChuTaiKhoan;
+  }
+  function renderShipper(){
+    if(!currentShipper) return;
+    $("shipperNameLabel").textContent = currentShipper;
+    var p = currentShipperProfile || {};
+    var b = BANKS[p.maNganHang] || {};
+    $("shipperBankLabel").textContent = p.soTaiKhoan
+      ? (b.label || p.maNganHang || "") + " · " + p.soTaiKhoan + (p.tenChuTaiKhoan ? " · " + p.tenChuTaiKhoan : "")
+      : "";
+    renderBoxes();
+    renderPendingSend();
+    renderShipperOrders();
+  }
+
+  function render(){
+    renderShipper();
+    renderReceiver();
+  }
+
+  /* Mốc thời gian (epoch ms) của một giao dịch SePay.
+     thoiGian do SePay/Make ghi là giờ Việt Nam dạng "2026-12-08 06:09:51"
+     (hoặc số epoch) — quy về epoch ms theo giờ Việt Nam (UTC+7) để so với
+     mốc choThanhToanLuc của đơn. Không đọc được thời gian -> null, và giao
+     dịch không đọc được thời gian thì KHÔNG được dùng để khớp (thà thiếu
+     khớp còn hơn khớp nhầm tiền cũ). */
+  function sepayTxMs(tx){
+    if(!tx) return null;
+    var t = tx.thoiGian;
+    if(t == null) return null;
+    if(typeof t === "number" && isFinite(t)) return t < 1e12 ? t * 1000 : t;
+    var s = String(t).trim();
+    if(/^\d+$/.test(s)){ var n = Number(s); return n < 1e12 ? n * 1000 : n; }
+    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+    if(m) return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) - 7 * 3600 * 1000;
+    var m2 = s.match(/^(\d{2})\/(\d{2})\/(\d{4})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+    if(m2) return Date.UTC(+m2[3], +m2[2] - 1, +m2[1], +m2[4], +m2[5], +(m2[6] || 0)) - 7 * 3600 * 1000;
+    var p = Date.parse(s);
+    return isNaN(p) ? null : p;
+  }
+
+  /* ---------- Đối chiếu thanh toán tự động qua dữ liệu SePay (đường 2) ----------
+     Người nhận KHÔNG BAO GIỜ tự xác nhận được thanh toán. Đơn chỉ thành đã
+     thanh toán theo 2 đường: shipper bấm xác nhận thủ công, hoặc đường này.
+     Đường này xác nhận đơn khi một giao dịch trong /giao_dich_sepay thỏa CẢ
+     HAI điều kiện:
+       (1) NỘI DUNG giao dịch CHỨA MÃ ĐƠN của đơn theo mẫu "SEVQR <mã đơn>"
+           (QR/deeplink của đơn tự điền sẵn đúng nội dung này); VÀ
+       (2) SỐ TIỀN bằng ĐÚNG tiền hàng (soTien) của đơn — không cộng đuôi,
+           không chấp nhận số tiền kèm đuôi của đơn cũ.
+     Đồng thời giữ NGUYÊN các cổng an toàn:
+       (1) giao dịch phát sinh TỪ LÚC đơn bắt đầu chờ thanh toán
+           (choThanhToanLuc) trở đi — giao dịch cũ còn lưu trong
+           /giao_dich_sepay (vd các lần chuyển test trước đó) KHÔNG được tính,
+           dù trùng số tiền hay nội dung;
+       (2) giao dịch chưa từng được dùng để thanh toán đơn nào khác
+           (mã giao dịch được ghi vào maGiaoDichSePay của đơn đã khớp và bị
+           loại trừ ở mọi lần quét sau) — một giao dịch chỉ khớp một đơn.
+     Khớp -> đã thanh toán — chờ lấy hàng, KHÔNG sinh OTP nhận (mô hình
+     chuyển tiền trước — đến nơi mới lấy mã: người nhận đến tủ bấm nút lấy
+     mã thì hệ thống mới sinh OTP nhận), ghi cachXacNhan="sepay".
+     Nếu shipper đã bấm xác nhận thủ công trước (đơn không còn cho_thanh_toan)
+     thì đường này không tác động nữa.
+     Đơn chờ cũ chưa có choThanhToanLuc sẽ được tự suy mốc (từ daGuiLuc)
+     trước khi khớp; số tiền phải chuyển của đơn luôn là đúng tiền hàng. */
+  function matchPayments(){
+    if(matching) return Promise.resolve();
+    var waiting0 = sortedCodes().filter(function(code){
+      var d = data.don[code];
+      return d && d.trangThai === "cho_thanh_toan";
+    });
+    if(!waiting0.length) return Promise.resolve();
+    matching = true;
+    // Bước 0: gán mốc choThanhToanLuc cho đơn chờ nào chưa có — suy từ
+    // daGuiLuc (lúc shipper xác nhận đã bỏ hàng) để giao dịch cũ trước lúc đó
+    // không bao giờ khớp được vào đơn.
+    var assignChain = Promise.resolve();
+    waiting0.forEach(function(code){
+      assignChain = assignChain.then(function(){
+        return fb("/don").then(function(latest){
+          data.don = latest || {};
+          var d = data.don[code];
+          if(!d || d.trangThai !== "cho_thanh_toan") return null;
+          var patch0 = {};
+          if(d.choThanhToanLuc == null){
+            patch0.choThanhToanLuc = Number(d.daGuiLuc || d.taoLuc || Date.now());
+          }
+          if(!Object.keys(patch0).length) return null;
+          return fb("/don/" + code, "PATCH", patch0).then(function(){
+            var cur = data.don[code] || {};
+            Object.keys(patch0).forEach(function(k){ cur[k] = patch0[k]; });
+            data.don[code] = cur;
+          });
+        });
+      });
+    });
+    return assignChain.then(function(){
+      var waiting = sortedCodes().filter(function(code){
+        var d = data.don[code];
+        return d && d.trangThai === "cho_thanh_toan";
+      });
+      var chain = Promise.resolve();
+      waiting.forEach(function(code){
+        chain = chain.then(function(){
+          // Đọc lại /don mới nhất trước mỗi lần khớp để không dùng trùng 1 giao dịch cho 2 đơn.
+          return fb("/don").then(function(latest){
+            data.don = latest || {};
+            var d = data.don[code];
+            if(!d || d.trangThai !== "cho_thanh_toan") return null;
+            var used = {};
+            Object.keys(data.don).forEach(function(k){
+              var o = data.don[k];
+              if(o && o.maGiaoDichSePay) used[String(o.maGiaoDichSePay)] = true;
+            });
+            var txIds = Object.keys(data.sepay || {}).sort(function(a, b){
+              var ta = (data.sepay[a] && data.sepay[a].thoiGian) || "";
+              var tb = (data.sepay[b] && data.sepay[b].thoiGian) || "";
+              return ta < tb ? -1 : (ta > tb ? 1 : (a < b ? -1 : 1));
+            });
+            // Mốc bắt đầu chờ thanh toán của đơn: chỉ xét giao dịch phát sinh
+            // từ mốc này trở đi. Không có mốc (bất thường) -> không tự khớp.
+            var startMs = Number(d.choThanhToanLuc || d.daGuiLuc || d.taoLuc || 0);
+            var hitId = null, hitTx = null;
+            if(startMs > 0){
+              for(var i = 0; i < txIds.length; i++){
+                var tx = data.sepay[txIds[i]];
+                if(!tx || used[String(txIds[i])]) continue;
+                // Giao dịch cũ (trước lúc đơn chờ thanh toán) hoặc không đọc
+                // được thời gian: bỏ qua, dù số tiền có trùng.
+                var txMs = sepayTxMs(tx);
+                if(txMs == null || txMs < startMs) continue;
+                var amt = Number(tx.soTien);
+                // Khớp khi CẢ HAI cùng đúng: nội dung chứa "SEVQR <mã đơn>"
+                // VÀ số tiền bằng đúng tiền hàng của đơn.
+                var txContent = sepayTxContent(tx);
+                if(amt === Number(d.soTien) && txContent && txContent.indexOf(transferContent(code).toUpperCase()) !== -1){
+                  hitId = txIds[i]; hitTx = tx; break;
+                }
+              }
+            }
+            if(!hitId) return null;
+            var patch = {
+              daThanhToan: true, trangThai: "da_thanh_toan",
+              otpNhan: null, otpNhanHetHan: 0, otpNhanDaDung: false, otpNhanSinhLuc: null,
+              maGiaoDichSePay: String(hitId), thanhToanLuc: Date.now(),
+              cachXacNhan: "sepay", khopBang: "noi_dung_sevqr"
+            };
+            return fb("/don/" + code, "PATCH", patch).then(function(){
+              var cur = data.don[code] || {};
+              Object.keys(patch).forEach(function(k){ cur[k] = patch[k]; });
+              data.don[code] = cur;
+            });
+          });
+        });
+      });
+      return chain;
+    }).then(function(){ matching = false; }, function(){ matching = false; });
+  }
+
+  /* ---------- Polling: tự cập nhật, không cần tải lại trang ---------- */
+  function refresh(){
+    if(refreshing) return;
+    refreshing = true;
+    Promise.all([fb("/don"), fb("/tu1"), fb("/tu2"), fb("/giao_dich_sepay")]).then(function(vals){
+      data.don = vals[0] || {};
+      data.tu = { tu1: vals[1] || {}, tu2: vals[2] || {} };
+      data.sepay = vals[3] || {};
+      if(!connOk){
+        connOk = true;
+        $("connDot").className = "dot ok";
+        $("connText").textContent = "Đã kết nối";
+      }
+      return matchPayments();
+    }).then(function(){
+      render();
+    }).catch(function(){
+      if(connOk){
+        connOk = false;
+        $("connDot").className = "dot bad";
+        $("connText").textContent = "Mất kết nối…";
+      }
+    }).then(function(){ refreshing = false; });
+  }
+  render();
+  refresh();
+  setInterval(refresh, 3000);
+  /* Đồng hồ đếm ngược của mã mở tủ: cập nhật mỗi giây ngay trong đơn; mã
+     vừa hết hạn thì tải lại dữ liệu để đơn hiện nút lấy mã mới. */
+  setInterval(function(){
+    var nodes = document.querySelectorAll("[data-countdown]");
+    if(!nodes.length) return;
+    var anyExpired = false;
+    nodes.forEach(function(n){
+      var remain = Number(n.getAttribute("data-countdown")) - Date.now();
+      if(remain <= 0){ anyExpired = true; return; }
+      n.textContent = String(Math.floor(remain / 60000)).padStart(2, "0") + ":" + String(Math.floor((remain % 60000) / 1000)).padStart(2, "0");
+    });
+    if(anyExpired) refresh();
+  }, 1000);
+
+  /* ---------- Shipper: tạo đơn -> sinh mã đơn + OTP GỬI (chưa sinh OTP nhận) ---------- */
+  $("btnCreate").addEventListener("click", function(){
+    if(!currentShipper){ showMsg("msgCreate", "Cần đăng nhập shipper.", "err"); return; }
+    var item = $("inItem").value.trim();
+    var amount = Number($("inAmount").value || 0);
+    var bankSel = $("inBank");
+    var bankOpt = bankSel.options[bankSel.selectedIndex];
+    var bankCode = bankSel.value;
+    var bankBin = bankOpt ? bankOpt.getAttribute("data-bin") : "";
+    var bankAccount = $("inBankAccount").value.replace(/[\s.\-]/g, "");
+    var bankName = normHolderName($("inBankName").value);
+    var phone = normPhone($("inPhone").value);
+    var box = $("inBox").value;
+    if(!item){ showMsg("msgCreate", "Thiếu tên hàng.", "err"); return; }
+    if(!(amount > 0)){ showMsg("msgCreate", "Số tiền phải > 0.", "err"); return; }
+    if(!bankCode || !bankBin){ showMsg("msgCreate", "Chưa chọn ngân hàng.", "err"); return; }
+    if(!/^\d{6,19}$/.test(bankAccount)){ showMsg("msgCreate", "Số tài khoản chưa đúng (6–19 số).", "err"); return; }
+    if(!bankName){ showMsg("msgCreate", "Thiếu chủ tài khoản.", "err"); return; }
+    if(!validPhone(phone)){ showMsg("msgCreate", "SĐT chưa đúng (10 số, đầu 0).", "err"); return; }
+    if(!box){ showMsg("msgCreate", "Chưa chọn hộp.", "err"); return; }
+    var btn = $("btnCreate");
+    btn.disabled = true; btn.textContent = "Đang tạo…";
+    fb("/nguoiDung/" + phone).then(function(user){
+      if(!user) throw new Error("NO_USER");
+      return fb("/don");
+    }).then(function(all){
+      all = all || {};
+      var n = 1;
+      while(all["DH" + String(n).padStart(3, "0")]) n++;
+      var code = "DH" + String(n).padStart(3, "0");
+      var busy = Object.keys(all).some(function(k){
+        return all[k] && all[k].tuId === box && all[k].trangThai !== "hoan_thanh" && all[k].trangThai !== "da_thu_hoi";
+      });
+      if(busy) throw new Error("BOX_BUSY");
+      var don = {
+        tenHang: item, soTien: amount, tuId: box, soDienThoaiNguoiNhan: phone,
+        sdtShipper: currentShipper,
+        maNganHang: bankCode, soTaiKhoanNhan: bankAccount, tenChuTaiKhoan: bankName, maBIN: bankBin,
+        otpGui: otp6(), otpNhan: null,
+        daThanhToan: false, trangThai: "cho_gui",
+        taoLuc: Date.now(),
+        otpGuiHetHan: Date.now() + 10 * 60 * 1000,
+        otpNhanHetHan: 0,
+        otpGuiDaDung: false, otpNhanDaDung: false,
+        maGiaoDichSePay: null, cachXacNhan: null, thanhToanLuc: null,
+        khopBang: null
+      };
+      return fb("/don/" + code, "PUT", don).then(function(){
+        return fb("/" + box, "PATCH", { donDangChua: code, lenhMo: 0 });
+      }).then(function(){ return { code: code, don: don }; });
+    }).then(function(res){
+      $("newOtpBox").classList.add("show");
+      $("newOtpSend").textContent = res.don.otpGui;
+      $("newOtpMeta").textContent = res.code + " · " + BOX_LABEL[box] + " · Hạn 10 phút";
+      showMsg("msgCreate", "Đã tạo " + res.code + ".", "ok");
+      btn.disabled = false; btn.textContent = "Tạo đơn";
+      refresh();
+    }).catch(function(e){
+      btn.disabled = false; btn.textContent = "Tạo đơn";
+      if(e.message === "NO_USER"){
+        showMsg("msgCreate", "SĐT " + phone + " chưa đăng ký.", "err");
+      } else if(e.message === "BOX_BUSY"){
+        showMsg("msgCreate", "Hộp đã có đơn — chọn hộp khác.", "err");
+      } else {
+        showMsg("msgCreate", "Lỗi tạo đơn: " + e.message, "err");
+      }
+      refresh();
+    });
+  });
+
+  /* ---------- Shipper: OTP gửi -> lenhMo của đúng hộp ---------- */
+  $("btnSend").addEventListener("click", function(){
+    if(!currentShipper){ showMsg("msgSend", "Cần đăng nhập shipper.", "err"); return; }
+    var v = $("inOtpSend").value.trim();
+    if(v.length !== 6){ showMsg("msgSend", "OTP cần 6 số.", "err"); return; }
+    fb("/don").then(function(all){
+      data.don = all || {};
+      var hit = null;
+      Object.keys(data.don).forEach(function(code){
+        var d = data.don[code];
+        // Chỉ mở hộp gửi cho đơn của đúng shipper đang đăng nhập.
+        if(d && d.sdtShipper === currentShipper && d.otpGui && String(d.otpGui) === v) hit = { code: code, don: d };
+      });
+      if(!hit){ showMsg("msgSend", "Không thấy đơn với OTP này.", "err"); return; }
+      var d = hit.don;
+      if(d.otpGuiDaDung || d.trangThai !== "cho_gui"){
+        showMsg("msgSend", "OTP đã dùng.", "err"); return;
+      }
+      if(d.otpGuiHetHan && Date.now() > d.otpGuiHetHan){
+        showMsg("msgSend", "OTP đã hết hạn.", "err"); return;
+      }
+      var box = d.tuId;
+      fb("/don/" + hit.code, "PATCH", { otpGuiDaDung: true, trangThai: "dang_gui" }).then(function(){
+        return Promise.all([ fb("/" + box + "/lenhMo", "PUT", 1), pulseLed(box, "closeSend") ]);
+      }).then(function(res){
+        var ledOk = !!(res && res[1]);
+        if(ledOk){
+          showMsg("msgSend", "Đã mở " + (BOX_LABEL[box] || box) + " · " + hit.code, "ok");
+        } else {
+          showMsg("msgSend", "Đã mở " + (BOX_LABEL[box] || box) + " · " + hit.code + " (lỗi ghi chân LED)", "info");
+        }
+        $("inOtpSend").value = "";
+        refresh();
+      }).catch(function(e){
+        showMsg("msgSend", "Lỗi mở hộp: " + e.message, "err");
+      });
+    }).catch(function(e){
+      showMsg("msgSend", "Lỗi dữ liệu: " + e.message, "err");
+    });
+  });
+
+  /* ---------- Shipper: xác nhận đã bỏ hàng -> đơn chờ thanh toán ---------- */
+  function confirmDeposit(code){
+    var d0 = data.don[code];
+    if(!d0 || d0.trangThai !== "dang_gui") return;
+    if(!currentShipper || d0.sdtShipper !== currentShipper) return;
+    fb("/don").then(function(all){
+      all = all || {};
+      data.don = all;
+      var d = all[code] || d0;
+      if(!d || d.trangThai !== "dang_gui"){ refresh(); return null; }
+      var nowDep = Date.now();
+      // choThanhToanLuc = mốc bắt đầu chờ thanh toán: đối chiếu SePay chỉ được
+      // xét các giao dịch phát sinh TỪ mốc này trở đi, giao dịch cũ bỏ qua.
+      // Số tiền người nhận phải chuyển = đúng tiền hàng, không cộng đuôi.
+      var patch = { trangThai: "cho_thanh_toan", daGuiLuc: nowDep, choThanhToanLuc: nowDep };
+      return fb("/don/" + code, "PATCH", patch).then(function(){
+        showMsg("msgSend", "Đã gửi · " + code + " · Cần chuyển " + fmt(d.soTien), "ok");
+        refresh();
+      });
+    }).catch(function(e){
+      showMsg("msgSend", "Lỗi: " + e.message, "err");
+    });
+  }
+
+  /* ---------- Đăng nhập / đăng ký CHUNG cho cả hai vai trò ----------
+     Tài khoản giữ nguyên hai node như trước: shipper ở
+     /taiKhoanShipper/<sdt> (kèm thông tin ngân hàng nhận tiền), người
+     nhận ở /nguoiDung/<sdt>; mật khẩu băm PBKDF2-HMAC-SHA-256 với muối
+     riêng từng tài khoản, KHÔNG lưu mật khẩu thô — tài khoản đã tạo
+     trước đây đăng nhập lại bình thường, không di trú dữ liệu.
+     Đăng nhập: nhập SĐT + mật khẩu MỘT lần, hệ thống kiểm tra CẢ HAI
+     node. Khớp shipper -> vào thẳng giao diện shipper; khớp người nhận
+     -> vào thẳng giao diện người nhận; cùng một SĐT có cả hai tài khoản
+     và mật khẩu khớp cả hai -> hiện lựa chọn vai trò ngắn để người dùng
+     tự chọn vào giao diện nào. */
+  var pendingDual = null;
+  var regRole = "receiver";
+
+  function shipperProfileFrom(rec, phone){
+    if(!rec) return null;
+    return {
+      soDienThoai: phone,
+      maNganHang: rec.maNganHang || "",
+      maBIN: rec.maBIN || "",
+      soTaiKhoan: rec.soTaiKhoan || "",
+      tenChuTaiKhoan: rec.tenChuTaiKhoan || ""
+    };
+  }
+  function checkPassword(rec, phone, pass){
+    if(!rec || !rec.matKhauBam) return Promise.resolve(false);
+    return pbkdf2Hex(pass, String(rec.muoi || "") + ":" + phone).then(function(hash){
+      return hash === String(rec.matKhauBam);
+    });
+  }
+  function enterShipper(u, rec){
+    pendingDual = null;
+    $("roleChoice").classList.add("hidden");
+    currentShipper = u;
+    currentShipperProfile = shipperProfileFrom(rec, u);
+    applyShipperProfile();
+    showScreen("shipper");
+    render();
+    refresh();
+  }
+  function enterReceiver(u){
+    pendingDual = null;
+    $("roleChoice").classList.add("hidden");
+    currentUser = u;
+    showScreen("receiver");
+    render();
+    refresh();
+  }
+  function setUnifiedMode(mode){
+    $("tabUILogin").classList.toggle("active", mode === "login");
+    $("tabUIRegister").classList.toggle("active", mode === "register");
+    $("formUILogin").classList.toggle("hidden", mode !== "login");
+    $("formUIRegister").classList.toggle("hidden", mode !== "register");
+    $("msgUIAuth").className = "msg";
+    $("msgUIAuth").textContent = "";
+  }
+  $("tabUILogin").addEventListener("click", function(){ setUnifiedMode("login"); });
+  $("tabUIRegister").addEventListener("click", function(){ setUnifiedMode("register"); });
+
+  function setRegRole(role){
+    regRole = role;
+    $("roleBtnShipper").classList.toggle("active", role === "shipper");
+    $("roleBtnReceiver").classList.toggle("active", role === "receiver");
+    $("shipperBankFields").classList.toggle("hidden", role !== "shipper");
+  }
+  $("roleBtnShipper").addEventListener("click", function(){ setRegRole("shipper"); });
+  $("roleBtnReceiver").addEventListener("click", function(){ setRegRole("receiver"); });
+
+  $("btnUILogin").addEventListener("click", function(){
+    var u = normPhone($("liUIPhone").value);
+    var p = $("liUIPass").value;
+    if(!validPhone(u) || !p){ showMsg("msgUIAuth", "Nhập đủ SĐT và mật khẩu.", "err"); return; }
+    var btn = $("btnUILogin");
+    btn.disabled = true; btn.textContent = "Đang đăng nhập…";
+    $("roleChoice").classList.add("hidden");
+    pendingDual = null;
+    Promise.all([
+      fb("/taiKhoanShipper/" + u).catch(function(){ return null; }),
+      fb("/nguoiDung/" + u).catch(function(){ return null; })
+    ]).then(function(recs){
+      var sRec = recs[0], rRec = recs[1];
+      return Promise.all([checkPassword(sRec, u, p), checkPassword(rRec, u, p)]).then(function(m){
+        return { sRec: sRec, rRec: rRec, sOk: m[0], rOk: m[1] };
+      });
+    }).then(function(res){
+      btn.disabled = false; btn.textContent = "Đăng nhập";
+      if(res.sOk && res.rOk){
+        // Cùng SĐT có cả hai tài khoản và mật khẩu khớp cả hai: để người
+        // dùng tự chọn vào giao diện nào.
+        pendingDual = { phone: u, shipperRec: res.sRec };
+        $("roleChoice").classList.remove("hidden");
+        showMsg("msgUIAuth", "Chọn giao diện muốn vào bên dưới.", "info");
+        return;
+      }
+      if(res.sOk){ enterShipper(u, res.sRec); return; }
+      if(res.rOk){ enterReceiver(u); return; }
+      showMsg("msgUIAuth", "SĐT hoặc mật khẩu sai.", "err");
+    }).catch(function(e){
+      btn.disabled = false; btn.textContent = "Đăng nhập";
+      showMsg("msgUIAuth", "Lỗi đăng nhập: " + e.message, "err");
+    });
+  });
+
+  $("btnChooseShipper").addEventListener("click", function(){
+    if(pendingDual) enterShipper(pendingDual.phone, pendingDual.shipperRec);
+  });
+  $("btnChooseReceiver").addEventListener("click", function(){
+    if(pendingDual) enterReceiver(pendingDual.phone);
+  });
+
+  $("btnUIRegister").addEventListener("click", function(){
+    var u = normPhone($("reUIPhone").value);
+    var p = $("reUIPass").value;
+    if(!validPhone(u)){ showMsg("msgUIAuth", "SĐT chưa đúng (10 số, đầu 0).", "err"); return; }
+    if(!p || p.length < 6){ showMsg("msgUIAuth", "Mật khẩu ít nhất 6 ký tự.", "err"); return; }
+    var btn = $("btnUIRegister");
+    if(regRole === "shipper"){
+      var bankSel = $("reUIBank");
+      var bankOpt = bankSel.options[bankSel.selectedIndex];
+      var bankCode = bankSel.value;
+      var bankBin = bankOpt ? bankOpt.getAttribute("data-bin") : "";
+      var bankAccount = $("reUIBankAccount").value.replace(/[\s.\-]/g, "");
+      var bankName = normHolderName($("reUIBankName").value);
+      if(!bankCode || !bankBin){ showMsg("msgUIAuth", "Chưa chọn ngân hàng.", "err"); return; }
+      if(!/^\d{6,19}$/.test(bankAccount)){ showMsg("msgUIAuth", "Số tài khoản chưa đúng (6–19 số).", "err"); return; }
+      if(!bankName){ showMsg("msgUIAuth", "Thiếu chủ tài khoản.", "err"); return; }
+      btn.disabled = true; btn.textContent = "Đang đăng ký…";
+      fb("/taiKhoanShipper/" + u).then(function(existing){
+        if(existing) throw new Error("USER_EXISTS");
+        var salt = randomSalt();
+        return pbkdf2Hex(p, salt + ":" + u).then(function(hash){
+          // Chỉ lưu mã băm + muối + thông tin ngân hàng, tuyệt đối không lưu mật khẩu thô.
+          var rec = {
+            soDienThoai: u, muoi: salt, matKhauBam: hash,
+            maNganHang: bankCode, maBIN: bankBin, soTaiKhoan: bankAccount, tenChuTaiKhoan: bankName,
+            taoLuc: Date.now()
+          };
+          return fb("/taiKhoanShipper/" + u, "PUT", rec).then(function(){ return rec; });
+        });
+      }).then(function(rec){
+        btn.disabled = false; btn.textContent = "Đăng ký";
+        enterShipper(u, rec);
+      }).catch(function(e){
+        btn.disabled = false; btn.textContent = "Đăng ký";
+        if(e.message === "USER_EXISTS"){
+          showMsg("msgUIAuth", "SĐT đã đăng ký tài khoản shipper — hãy đăng nhập.", "err");
+        } else {
+          showMsg("msgUIAuth", "Lỗi đăng ký: " + e.message, "err");
+        }
+      });
+    } else {
+      btn.disabled = true; btn.textContent = "Đang đăng ký…";
+      fb("/nguoiDung/" + u).then(function(existing){
+        if(existing) throw new Error("USER_EXISTS");
+        var salt = randomSalt();
+        return pbkdf2Hex(p, salt + ":" + u).then(function(hash){
+          // Chỉ lưu mã băm + muối, tuyệt đối không lưu mật khẩu thô.
+          return fb("/nguoiDung/" + u, "PUT", { soDienThoai: u, muoi: salt, matKhauBam: hash, taoLuc: Date.now() });
+        });
+      }).then(function(){
+        btn.disabled = false; btn.textContent = "Đăng ký";
+        enterReceiver(u);
+      }).catch(function(e){
+        btn.disabled = false; btn.textContent = "Đăng ký";
+        if(e.message === "USER_EXISTS"){
+          showMsg("msgUIAuth", "SĐT đã đăng ký tài khoản người nhận — hãy đăng nhập.", "err");
+        } else {
+          showMsg("msgUIAuth", "Lỗi đăng ký: " + e.message, "err");
+        }
+      });
+    }
+  });
+
+  $("btnLogout").addEventListener("click", function(){
+    currentUser = null;
+    $("inOtpRecv").value = "";
+    unboxStopTimer();
+    unboxCleanupStream();
+    unbox.code = null; unbox.recording = false;
+    $("unboxPanel").innerHTML = "";
+    renderReceiver();
+    showScreen("auth");
+  });
+
+  $("btnShipperLogout").addEventListener("click", function(){
+    currentShipper = null;
+    currentShipperProfile = null;
+    $("inOtpSend").value = "";
+    render();
+    showScreen("auth");
+  });
+
+  /* ---------- Người nhận: OTP nhận -> lenhMo của đúng hộp ---------- */
+  $("btnRecv").addEventListener("click", function(){
+    if(!currentUser){ showMsg("msgRecv", "Cần đăng nhập.", "err"); return; }
+    var v = $("inOtpRecv").value.trim();
+    if(v.length !== 6){ showMsg("msgRecv", "OTP cần 6 số.", "err"); return; }
+    fb("/don").then(function(all){
+      data.don = all || {};
+      var hit = null;
+      Object.keys(data.don).forEach(function(code){
+        var d = data.don[code];
+        // Chỉ tìm trong các đơn gán cho đúng tài khoản đang đăng nhập.
+        if(d && normPhone(recvId(d)) === currentUser && d.otpNhan && String(d.otpNhan) === v) hit = { code: code, don: d };
+      });
+      if(!hit){ showMsg("msgRecv", "Mã không đúng — kiểm tra lại trong đơn.", "err"); return; }
+      var d = hit.don;
+      if(!d.daThanhToan){
+        showMsg("msgRecv", "Đơn " + hit.code + " chưa thanh toán.", "err"); return;
+      }
+      if(d.otpNhanDaDung || d.trangThai === "hoan_thanh"){
+        showMsg("msgRecv", "OTP đã dùng.", "err"); return;
+      }
+      if(d.trangThai !== "da_thanh_toan"){
+        showMsg("msgRecv", "Đơn " + hit.code + " chưa sẵn sàng.", "err"); return;
+      }
+      if(d.otpNhanHetHan && Date.now() > d.otpNhanHetHan){
+        showMsg("msgRecv", "Mã hết hạn — lấy mã mới trong đơn.", "err"); return;
+      }
+      var box = d.tuId;
+      fb("/don/" + hit.code, "PATCH", { otpNhanDaDung: true, trangThai: "dang_lay" }).then(function(){
+        return Promise.all([ fb("/" + box + "/lenhMo", "PUT", 1), pulseLed(box, "closeRecv") ]);
+      }).then(function(res){
+        var ledOk = !!(res && res[1]);
+        if(ledOk){
+          showMsg("msgRecv", "Đã mở " + (BOX_LABEL[box] || box) + " · " + hit.code, "ok");
+        } else {
+          showMsg("msgRecv", "Đã mở " + (BOX_LABEL[box] || box) + " · " + hit.code + " (lỗi ghi chân LED)", "info");
+        }
+        $("inOtpRecv").value = "";
+        // Mở hộp thành công -> hiện khối quay cảnh mở hộp gắn với đúng đơn này.
+        showUnboxPanel(hit.code);
+        refresh();
+      }).catch(function(e){
+        showMsg("msgRecv", "Lỗi mở hộp: " + e.message, "err");
+      });
+    }).catch(function(e){
+      showMsg("msgRecv", "Lỗi dữ liệu: " + e.message, "err");
+    });
+  });
+
+  /* ---------- Video unbox gắn vào đúng mã đơn vừa mở ----------
+     Hiện ngay sau khi người nhận nhập đúng OTP và hộp mở thành công.
+     Bấm "unBox": bật camera của thiết bị đang mở trang (getUserMedia),
+     xem trực tiếp và ghi bằng MediaRecorder, tự dừng ở 60 giây hoặc bấm
+     "Dừng". Khi dừng:
+       (a) file tự tải về thiết bị, tên unbox_<MÃ ĐƠN>_<ngày-giờ>.webm;
+       (b) ghi trường videoUnbox { tenFile, quayLuc, thoiLuongGiay } lên
+           đúng bản ghi /don/<mã đơn> trên Firebase để trang quản lý (cả
+           hai vùng) tra cứu được theo mã đơn;
+       (c) tự tải video lên Supabase Storage (bucket công khai
+           "unbox-videos" trong project của chính người dùng, bằng khóa
+           publishable công khai). Tải thành công thì ghi link phát công
+           khai vào linkVideo của videoUnbox và chi tiết đơn hiện trình
+           phát từ link đó; thất bại thì giữ nguyên (a)+(b), không có
+           linkVideo, và hiện thêm dòng chi tiết lỗi kỹ thuật;
+       (d) hiện trình phát xem lại ngay trong khối này.
+     Không có camera / bị từ chối quyền: chỉ báo ngắn trong khối, luồng
+     nhận hàng vẫn hoàn thành bình thường — video là bằng chứng bổ sung. */
+  var UNBOX_MAX_SEC = 60;
+  var unbox = { code: null, stream: null, recorder: null, chunks: [], mime: "", startedAt: 0, timer: null, url: null, recording: false };
+  function unboxPad(n){ return (n < 10 ? "0" : "") + n; }
+  function unboxClock(sec){
+    sec = Math.max(0, Math.floor(sec));
+    return unboxPad(Math.floor(sec / 60)) + ":" + unboxPad(sec % 60);
+  }
+  function unboxFilename(code, date, ext){
+    return "unbox_" + String(code) + "_"
+      + date.getFullYear() + unboxPad(date.getMonth() + 1) + unboxPad(date.getDate()) + "_"
+      + unboxPad(date.getHours()) + unboxPad(date.getMinutes()) + unboxPad(date.getSeconds())
+      + "." + ext;
+  }
+  function unboxPickMime(){
+    var cands = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"];
+    if(typeof MediaRecorder === "undefined") return "";
+    for(var i = 0; i < cands.length; i++){
+      try { if(MediaRecorder.isTypeSupported(cands[i])) return cands[i]; } catch(e){}
+    }
+    return "";
+  }
+  function unboxCleanupStream(){
+    if(unbox.stream){
+      unbox.stream.getTracks().forEach(function(t){ try { t.stop(); } catch(e){} });
+      unbox.stream = null;
+    }
+  }
+  function unboxStopTimer(){
+    if(unbox.timer){ clearInterval(unbox.timer); unbox.timer = null; }
+  }
+  function showUnboxMsg(text, kind){
+    var m = $("msgUnbox"); if(!m) return;
+    m.textContent = text; m.className = "msg show " + kind;
+  }
+  // Hiện khối quay cho đơn vừa mở. Khối nằm trong thẻ "Mở hộp nhận" (ngoài
+  // danh sách đơn) nên vòng tự làm mới 3 giây không xoá mất hình đang quay
+  // hay clip vừa quay xong.
+  function showUnboxPanel(code){
+    unboxStopTimer();
+    unboxCleanupStream();
+    if(unbox.url){ try { URL.revokeObjectURL(unbox.url); } catch(e){} unbox.url = null; }
+    unbox.code = code; unbox.recording = false; unbox.chunks = [];
+    var host = $("unboxPanel");
+    if(!host) return;
+    host.innerHTML = '<div class="unbox">'
+      + '<div class="unbox-title">Quay cảnh mở hộp · Đơn ' + esc(code) + '</div>'
+      + '<div class="unbox-note">Video vừa lưu về máy này, vừa tải lên Supabase Storage để xem lại trên trang quản lý (link công khai — không quay nội dung nhạy cảm).</div>'
+      + '<video id="unboxVideo" autoplay muted playsinline style="display:none"></video>'
+      + '<div class="unbox-bar"><span class="unbox-timer" id="unboxTimer">00:00 / 01:00</span><span id="unboxState">Sẵn sàng</span></div>'
+      + '<button class="btn blue" type="button" id="btnUnbox">unBox</button>'
+      + '<button class="btn" type="button" id="btnUnboxStop" style="display:none">Dừng</button>'
+      + '<div class="msg" id="msgUnbox"></div>'
+      + '<div class="unbox-err" id="unboxErrDetail" style="display:none"></div>'
+      + '</div>';
+    $("btnUnbox").addEventListener("click", startUnbox);
+    $("btnUnboxStop").addEventListener("click", stopUnbox);
+  }
+  function startUnbox(){
+    if(unbox.recording) return;
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      showUnboxMsg("Thiết bị không có camera hoặc trang chưa mở bằng https.", "err");
+      return;
+    }
+    if(typeof MediaRecorder === "undefined"){
+      showUnboxMsg("Trình duyệt không hỗ trợ ghi hình.", "err");
+      return;
+    }
+    var stateEl = $("unboxState");
+    if(stateEl) stateEl.textContent = "Đang mở camera…";
+    unbox.chunks = [];
+    unbox.mime = unboxPickMime();
+    navigator.mediaDevices.getUserMedia({ video: true, audio: true }).then(function(stream){
+      unbox.stream = stream;
+      var rec;
+      try { rec = unbox.mime ? new MediaRecorder(stream, { mimeType: unbox.mime }) : new MediaRecorder(stream); }
+      catch(e){ rec = new MediaRecorder(stream); }
+      unbox.recorder = rec;
+      if(rec.mimeType) unbox.mime = rec.mimeType;
+      rec.ondataavailable = function(ev){ if(ev.data && ev.data.size > 0) unbox.chunks.push(ev.data); };
+      rec.onstop = handleUnboxStopped;
+      var vid = $("unboxVideo");
+      if(vid){
+        vid.classList.remove("playback");
+        vid.removeAttribute("src");
+        vid.controls = false;
+        vid.muted = true;
+        vid.srcObject = stream;
+        vid.style.display = "block";
+      }
+      var btnStart = $("btnUnbox"), btnStop = $("btnUnboxStop");
+      if(btnStart) btnStart.style.display = "none";
+      if(btnStop) btnStop.style.display = "";
+      if(stateEl){ stateEl.textContent = "Đang quay…"; stateEl.className = "rec-on"; }
+      rec.start(1000);
+      unbox.startedAt = Date.now();
+      unbox.recording = true;
+      unboxStopTimer();
+      unbox.timer = setInterval(function(){
+        var elapsed = (Date.now() - unbox.startedAt) / 1000;
+        var t = $("unboxTimer");
+        if(t) t.textContent = unboxClock(elapsed) + " / 01:00";
+        if(elapsed >= UNBOX_MAX_SEC) stopUnbox();
+      }, 250);
+    }).catch(function(err){
+      if(stateEl){ stateEl.textContent = "Sẵn sàng"; stateEl.className = ""; }
+      if(err && (err.name === "NotAllowedError" || err.name === "SecurityError")){
+        showUnboxMsg("Chưa được phép dùng camera — vẫn lấy hàng bình thường.", "err");
+      } else if(err && (err.name === "NotFoundError" || err.name === "OverconstrainedError")){
+        showUnboxMsg("Không tìm thấy camera — vẫn lấy hàng bình thường.", "err");
+      } else if(err && err.name === "NotReadableError"){
+        showUnboxMsg("Camera đang bận — vẫn lấy hàng bình thường.", "err");
+      } else {
+        showUnboxMsg("Không mở được camera — vẫn lấy hàng bình thường.", "err");
+      }
+    });
+  }
+  function stopUnbox(){
+    if(!unbox.recording || !unbox.recorder) return;
+    unboxStopTimer();
+    unbox.recording = false;
+    if(unbox.recorder.state !== "inactive") unbox.recorder.stop();
+  }
+  // Tải blob video lên Supabase Storage: POST thẳng blob tới
+  // /storage/v1/object/<bucket>/<tên file> với header apikey +
+  // Authorization Bearer là khóa publishable và Content-Type đúng định
+  // dạng video. Tên file do unboxFilename sinh ra chỉ gồm ký tự an toàn
+  // đường dẫn (unbox_<MÃ ĐƠN>_<ngày-giờ>.<đuôi>). Thành công thì resolve
+  // link phát công khai /storage/v1/object/public/<bucket>/<tên file>;
+  // thất bại thì reject kèm "Supabase: <mã trạng thái> <thông điệp>" để
+  // hiện cho người dùng chụp màn hình chẩn đoán.
+  function uploadUnboxVideo(blob, filename){
+    var contentType = (blob.type || "video/webm").split(";")[0].trim() || "video/webm";
+    var url = SUPABASE_URL + "/storage/v1/object/" + SUPABASE_BUCKET + "/" + encodeURIComponent(filename);
+    return fetch(url, {
+      method: "POST",
+      headers: {
+        "apikey": SUPABASE_KEY,
+        "Authorization": "Bearer " + SUPABASE_KEY,
+        "Content-Type": contentType
+      },
+      body: blob
+    }).then(function(res){
+      if(res.ok){
+        return SUPABASE_PUBLIC_PREFIX + filename;
+      }
+      return res.text().then(function(text){
+        var msg = "";
+        try {
+          var j = JSON.parse(text);
+          msg = (j && (j.message || j.error || j.error_description)) || "";
+        } catch(e){ msg = String(text || "").trim(); }
+        var err = new Error("Supabase: " + res.status + (msg ? " " + msg : ""));
+        err.detail = err.message;
+        throw err;
+      });
+    }).catch(function(e){
+      if(e && e.detail) throw e;
+      var err2 = new Error("Supabase: " + (e && e.message ? e.message : String(e)));
+      err2.detail = err2.message;
+      throw err2;
+    });
+  }
+  function handleUnboxStopped(){
+    var code = unbox.code;
+    var durationSec = Math.max(1, Math.round((Date.now() - unbox.startedAt) / 1000));
+    var type = unbox.mime || "video/webm";
+    var ext = type.indexOf("mp4") !== -1 ? "mp4" : "webm";
+    var now = new Date();
+    var quayLuc = now.getTime();
+    var tenFile = unboxFilename(code, now, ext);
+    var blob = new Blob(unbox.chunks, { type: type });
+    unbox.chunks = [];
+    unboxCleanupStream();
+    unbox.recorder = null;
+    if(unbox.url){ try { URL.revokeObjectURL(unbox.url); } catch(e){} }
+    unbox.url = URL.createObjectURL(blob);
+    // Xem lại ngay trong khối của đơn.
+    var vid = $("unboxVideo");
+    if(vid){
+      vid.srcObject = null;
+      vid.classList.add("playback");
+      vid.src = unbox.url;
+      vid.controls = true;
+      vid.muted = false;
+      vid.style.display = "block";
+    }
+    var btnStart = $("btnUnbox"), btnStop = $("btnUnboxStop");
+    if(btnStop) btnStop.style.display = "none";
+    if(btnStart){ btnStart.style.display = ""; btnStart.textContent = "unBox"; }
+    var stateEl = $("unboxState");
+    if(stateEl){ stateEl.textContent = "Đã quay xong"; stateEl.className = ""; }
+    var t = $("unboxTimer");
+    if(t) t.textContent = unboxClock(durationSec) + " / 01:00";
+    // (a) Tự tải file về thiết bị đã quay, tên chứa mã đơn.
+    var a = document.createElement("a");
+    a.href = unbox.url;
+    a.download = tenFile;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    if(!code){
+      showUnboxMsg("Đã lưu " + tenFile + " về máy.", "ok");
+      return;
+    }
+    // (b) Gắn thông tin video vào đúng bản ghi đơn trên Firebase.
+    var info = { tenFile: tenFile, quayLuc: quayLuc, thoiLuongGiay: durationSec };
+    fb("/don/" + code, "PATCH", { videoUnbox: info }).then(function(){
+      var cur = data.don[code] || {};
+      cur.videoUnbox = info;
+      data.don[code] = cur;
+      render();
+      // (c) Tải video lên Supabase Storage để xem lại được trên trang
+      // quản lý từ mọi máy. Lỗi ở bước này không làm mất file local hay
+      // thông tin đã ghi ở (b).
+      showUnboxMsg("Đang tải video lên…", "info");
+      var ed0 = $("unboxErrDetail");
+      if(ed0){ ed0.textContent = ""; ed0.style.display = "none"; }
+      var st = $("unboxState");
+      if(st) st.textContent = "Đang tải video lên…";
+      return uploadUnboxVideo(blob, tenFile).then(function(linkVideo){
+        var info2 = { tenFile: tenFile, quayLuc: quayLuc, thoiLuongGiay: durationSec, linkVideo: linkVideo };
+        return fb("/don/" + code, "PATCH", { videoUnbox: info2 }).then(function(){
+          var cur2 = data.don[code] || {};
+          cur2.videoUnbox = info2;
+          data.don[code] = cur2;
+          var st2 = $("unboxState");
+          if(st2) st2.textContent = "Đã quay xong";
+          showUnboxMsg("Đã lưu video lên hệ thống · Đã gắn vào đơn " + code + ".", "ok");
+          render();
+        });
+      }).catch(function(e){
+        var st3 = $("unboxState");
+        if(st3) st3.textContent = "Đã quay xong";
+        showUnboxMsg("Chưa tải được video lên, file vẫn lưu trên máy này", "info");
+        var ed = $("unboxErrDetail");
+        if(ed){
+          ed.textContent = "Chi tiết lỗi: " + ((e && (e.detail || e.message)) || "không rõ");
+          ed.style.display = "block";
+        }
+        render();
+      });
+    }).catch(function(e){
+      showUnboxMsg("Đã tải " + tenFile + " về máy; chưa ghi được lên đơn " + code + " (" + e.message + ").", "info");
+    });
+  }
+  window.addEventListener("beforeunload", function(){
+    unboxStopTimer();
+    unboxCleanupStream();
+  });
+
+  /* ---------- Người nhận: xác nhận đã lấy hàng -> hoàn thành, hộp trống ---------- */
+  function confirmPickup(code){
+    var d = data.don[code];
+    if(!d || d.trangThai !== "dang_lay") return;
+    if(normPhone(recvId(d)) !== currentUser) return;
+    var box = d.tuId;
+    fb("/don/" + code, "PATCH", { trangThai: "hoan_thanh", layHangLuc: Date.now() }).then(function(){
+      return box ? fb("/" + box, "PATCH", { donDangChua: null }) : null;
+    }).then(function(){
+      showMsg("msgRecvList", "Xong · Đơn " + code + " hoàn thành.", "ok");
+      refresh();
+    }).catch(function(e){
+      showMsg("msgRecvList", "Lỗi: " + e.message, "err");
+    });
+  }
+})();
+</script>
+</body>
+</html>
