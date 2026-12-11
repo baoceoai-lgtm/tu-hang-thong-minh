@@ -2712,6 +2712,15 @@ var qrcode = function() {
   var reclaimOpen = {};
   // Trả hàng sau unBox: mã đơn người nhận đang chờ xác nhận trả (chỉ trong phiên).
   var returnConfirm = null;
+  // Lượt nhận hàng đang diễn ra ở khung "Mở hộp" (chỉ trong phiên):
+  // unboxPanelCode = đơn vừa mở hộp, khối quay unBox đang hiện cho đơn đó;
+  // unboxDoneCode = đơn vừa quay xong video unBox trong phiên này — chỉ khi
+  // đó nút "Trả hàng" mới xuất hiện; unboxChoiceCode = đơn đang hiện lựa
+  // chọn giữ hàng / trả hàng (hoặc bước bỏ hàng trả) trong khối unBox, để
+  // thẻ đơn trong danh sách không hiện trùng nút thao tác.
+  var unboxPanelCode = null;
+  var unboxDoneCode = null;
+  var unboxChoiceCode = null;
   // Đơn cũ đã kết thúc (hoàn thành / đã thu hồi) mặc định ẩn ở cả hai giao
   // diện; chỉ hiện khi người dùng bấm "Xem đơn cũ". Trạng thái này chỉ giữ
   // trong phiên mở trang và được đặt lại mỗi lần đăng nhập.
@@ -3257,15 +3266,21 @@ var qrcode = function() {
     }
   }
   /* ---------- Trả hàng sau unBox ----------
-     Đơn đã hoàn thành (khách đã lấy hàng) được trả MỘT lần: người nhận xác
-     nhận trả -> hệ thống giữ một hộp đang trống (ưu tiên hộp cũ của đơn),
-     sinh OTP trả 6 số hạn 10 phút dùng một lần (cho_tra) -> nhập OTP trả ở
-     khung "Mở hộp" để mở hộp (dang_tra) -> bỏ hàng vào, đóng cửa, bấm
-     "Đã bỏ hàng trả" (cho_lay_tra) -> shipper chủ đơn bấm "Lấy hàng trả"
-     mở hộp (dang_lay_tra) -> "Đã lấy hàng trả" khép đơn ở da_tra_hang, hộp
-     trống lại. Hộp trả lưu ở tuTraId (tuId gốc giữ nguyên), hộp bị chiếm
-     suốt luồng trả như đơn thường; videoUnbox không bị đụng tới để hai
-     phía đối chiếu tình trạng hàng. Tiền hoàn do shipper thỏa thuận với
+     Trả hàng CHỈ chọn được ngay trong lượt nhận hàng, SAU KHI khách đã
+     quay xong video unBox cho đơn đó: nhập OTP nhận mở hộp (dang_lay) ->
+     quay unBox -> quay xong mới hiện hai lựa chọn "Đã lấy hàng" (giữ
+     hàng, hoàn thành như cũ) và "Trả hàng" (không ưng ý). Không quay
+     unBox thì không có chức năng trả hàng; đơn đã hoàn thành / đơn cũ
+     không có nút trả, và đã bấm "Đã lấy hàng" thì không trả được nữa.
+     Bấm "Trả hàng" -> xác nhận ngắn -> khách bỏ hàng lại vào CHÍNH hộp
+     đang mở (dang_tra, tuTraId = tuId), đóng cửa, bấm "Đã bỏ hàng trả"
+     (cho_lay_tra) -> shipper chủ đơn thấy nhãn "Hàng trả", bấm "Lấy hàng
+     trả" mở hộp (dang_lay_tra) -> "Đã lấy hàng trả" khép đơn ở
+     da_tra_hang, hộp trống lại. Khách đang đứng tại hộp vừa mở nên lượt
+     trả mới KHÔNG cần OTP trả riêng (trạng thái cho_tra + OTP trả chỉ còn
+     để xử lý nốt các lượt trả đã tạo theo cách cũ). Hộp bị chiếm suốt
+     luồng trả như đơn thường; videoUnbox giữ nguyên trên đơn để hai phía
+     đối chiếu tình trạng hàng. Tiền hoàn do shipper thỏa thuận với
      khách, hệ thống không tự hoàn tiền. */
   function isReturnState(st){
     return st === "cho_tra" || st === "dang_tra" || st === "cho_lay_tra" || st === "dang_lay_tra";
@@ -3337,31 +3352,17 @@ var qrcode = function() {
   /* Thứ tự HIỂN THỊ danh sách đơn (cả shipper lẫn người nhận): đơn mới
      nhất lên đầu — giảm dần theo thời gian tạo đơn (taoLuc) — để tiện thao
      tác. sortedCodes() tăng dần vẫn giữ nguyên cho logic nội bộ (đối chiếu
-     SePay, xác nhận bỏ hàng). Đơn đang xử lí luôn hiện ở khối trên — kể cả
-     đơn đang chờ shipper lấy hàng trả. Đơn vừa kết thúc trong vòng 24 giờ
-     (hoàn thành / đã thu hồi / đã trả hàng) cũng vẫn hiện ở danh sách
-     chính cả hai phía, để khách vừa unBox xong bấm "Trả hàng" ngay, không
-     phải mở "Xem đơn cũ"; đơn kết thúc cũ hơn 24 giờ mới ẩn mặc định, chỉ
-     hiện ở khối dưới khi người dùng bấm "Xem đơn cũ" (bấm lại "Ẩn đơn cũ"
-     để ẩn). Không có đơn cũ thì không hiện nút. */
+     SePay, xác nhận bỏ hàng). Danh sách chính chỉ gồm đơn đang xử lí —
+     kể cả đơn đang chờ shipper lấy hàng trả. MỌI đơn đã kết thúc (hoàn
+     thành / đã thu hồi / đã trả hàng) đều là đơn cũ, ẩn mặc định sau nút
+     "Xem đơn cũ" ở cả hai phía cho giao diện gọn (bấm lại "Ẩn đơn cũ" để
+     ẩn) — không còn ngoại lệ theo thời gian vừa kết thúc. Không có đơn
+     cũ thì không hiện nút. */
   function displayCodes(){
     return sortedCodes().slice().reverse();
   }
-  var RECENT_DONE_MS = 24 * 60 * 60 * 1000;
-  // Mốc kết thúc của đơn đã khép lại, theo từng trạng thái cuối.
-  function finishedAt(d){
-    if(!d) return 0;
-    if(d.trangThai === "hoan_thanh") return Number(d.layHangLuc || 0);
-    if(d.trangThai === "da_thu_hoi") return Number(d.thuHoiLuc || 0);
-    if(d.trangThai === "da_tra_hang") return Number(d.layHangTraLuc || 0);
-    return 0;
-  }
   function isOldOrder(d){
-    if(!d || (d.trangThai !== "hoan_thanh" && d.trangThai !== "da_thu_hoi" && d.trangThai !== "da_tra_hang")) return false;
-    var at = finishedAt(d);
-    // Thiếu mốc kết thúc (đơn cũ) thì coi như đơn cũ; vừa kết thúc trong
-    // 24 giờ thì chưa phải đơn cũ — vẫn nằm ở danh sách chính.
-    return !(at > 0 && Date.now() - at <= RECENT_DONE_MS);
+    return !!d && (d.trangThai === "hoan_thanh" || d.trangThai === "da_thu_hoi" || d.trangThai === "da_tra_hang");
   }
   function oldOrdersButtonHtml(show, attr){
     return '<button class="btn ghost small old-toggle" type="button" ' + attr
@@ -3673,56 +3674,47 @@ var qrcode = function() {
     });
     data.don[code] = cur;
   }
-  // Người nhận xác nhận trả: chỉ đơn hoan_thanh của chính mình, chưa từng
-  // trả. Đọc toàn bộ /don để chọn hộp trống thật tại thời điểm bấm (ưu
-  // tiên hộp cũ của đơn); hết hộp trống thì báo rõ, không tạo lượt trả.
+  // Người nhận xác nhận trả NGAY TẠI TỦ: chỉ đơn của chính mình đang ở
+  // lượt nhận hàng (dang_lay — hộp vừa mở bằng OTP nhận, chưa bấm "Đã lấy
+  // hàng"), chưa từng trả, VÀ đã quay xong video unBox cho đơn đó (video
+  // đã gắn vào đơn, hoặc vừa quay xong trong phiên này mà video đang tải
+  // lên). Chưa quay unBox thì không trả được; đơn đã hoàn thành / đơn cũ
+  // không trả được nữa. Khách bỏ hàng lại vào chính hộp đang mở nên không
+  // sinh OTP trả, không cần tìm hộp trống: đơn chuyển thẳng sang dang_tra
+  // với tuTraId = tuId, chờ khách bấm "Đã bỏ hàng trả".
   function startReturn(code){
     if(!currentUser){ showMsg("msgRecvList", "Cần đăng nhập.", "err"); return; }
-    fb("/don").then(function(all){
-      all = all || {};
-      data.don = all;
-      var d = all[code];
+    fb("/don/" + code).then(function(latest){
+      var d = latest || data.don[code];
       if(!d){ returnConfirm = null; showMsg("msgRecvList", "Không thấy đơn " + code + ".", "err"); refresh(); return null; }
       if(normPhone(recvId(d)) !== currentUser){
         returnConfirm = null;
         showMsg("msgRecvList", "Đơn " + code + " không phải của bạn.", "err"); refresh(); return null;
       }
-      if(d.trangThai !== "hoan_thanh" || d.traHangDaDung){
+      if(d.trangThai !== "dang_lay" || d.traHangDaDung){
         returnConfirm = null;
-        showMsg("msgRecvList", "Đơn " + code + " không trả được nữa.", "info"); refresh(); return null;
+        showMsg("msgRecvList", "Đơn " + code + " không trả được nữa — trả hàng chỉ chọn ngay khi mở hộp, sau khi quay unBox.", "info"); refresh(); return null;
       }
-      var occupied = {};
-      Object.keys(all).forEach(function(k){
-        var o = all[k];
-        if(o && orderOccupiesBox(o) && orderBoxId(o)) occupied[orderBoxId(o)] = true;
-      });
-      var box = null;
-      if(d.tuId && BOXES.indexOf(d.tuId) !== -1 && !occupied[d.tuId]) box = d.tuId;
-      else {
-        for(var i = 0; i < BOXES.length; i++){
-          if(!occupied[BOXES[i]]){ box = BOXES[i]; break; }
-        }
-      }
-      if(!box){
+      if(!d.videoUnbox && unboxDoneCode !== code){
         returnConfirm = null;
-        render();
-        showMsg("msgRecvList", "Hết hộp trống — chưa tạo lượt trả cho đơn " + code + ". Thử lại khi có hộp trống.", "err");
-        return null;
+        showMsg("msgRecvList", "Chưa quay unBox cho đơn " + code + " — quay xong mới có nút Trả hàng.", "info"); render(); return null;
       }
+      var box = d.tuId;
       var now = Date.now();
       var patch = {
-        trangThai: "cho_tra", tuTraId: box,
-        otpTra: returnOtp(d), otpTraHetHan: now + 10 * 60 * 1000,
-        otpTraDaDung: false, otpTraSinhLuc: now,
-        traHangDaDung: true, yeuCauTraLuc: now
+        trangThai: "dang_tra", tuTraId: box,
+        otpTra: null, otpTraHetHan: 0, otpTraDaDung: true, otpTraSinhLuc: null,
+        traHangDaDung: true, yeuCauTraLuc: now, moHopTraLuc: now
       };
       return fb("/don/" + code, "PATCH", patch).then(function(){
         applyLocalPatch(code, patch);
-        return fb("/" + box, "PATCH", { donDangChua: code, lenhMo: 0 });
+        return box ? fb("/" + box, "PATCH", { donDangChua: code }) : null;
       }).then(function(){
         returnConfirm = null;
+        // Đang ở khối unBox của đơn này thì hiện luôn bước bỏ hàng trả tại đó.
+        if(unboxPanelCode === code) showReturnDepositPanel(code, box);
         render();
-        showMsg("msgRecvList", "Đã tạo lượt trả · Đơn " + code + " · " + (BOX_LABEL[box] || box) + ". Nhập OTP trả để mở hộp.", "ok");
+        showMsg("msgRecvList", "Đã chọn trả hàng · Đơn " + code + " — bỏ hàng lại vào " + (BOX_LABEL[box] || box || "hộp") + ", đóng cửa rồi bấm Đã bỏ hàng trả.", "ok");
         refresh();
       });
     }).catch(function(e){
@@ -3731,7 +3723,8 @@ var qrcode = function() {
       refresh();
     });
   }
-  // OTP trả hết hạn chưa dùng: cấp mã mới, mã cũ vô hiệu ngay, hộp trả vẫn giữ.
+  // (Lượt trả cũ) OTP trả hết hạn chưa dùng: cấp mã mới, mã cũ vô hiệu
+  // ngay, hộp trả vẫn giữ. Lượt trả mới tại tủ không dùng OTP trả.
   function renewReturnOtp(code){
     if(!currentUser){ showMsg("msgRecvList", "Cần đăng nhập.", "err"); return; }
     fb("/don/" + code).then(function(latest){
@@ -3755,7 +3748,7 @@ var qrcode = function() {
       refresh();
     });
   }
-  // Mở lại hộp trả khi cửa đã đóng mà chưa bấm xác nhận (OTP trả đã dùng).
+  // Mở lại hộp trả khi cửa đã đóng mà chưa bấm xác nhận đã bỏ hàng trả.
   function reopenReturnDeposit(code){
     if(!currentUser){ showMsg("msgRecvList", "Cần đăng nhập.", "err"); return; }
     fb("/don/" + code).then(function(latest){
@@ -3793,6 +3786,9 @@ var qrcode = function() {
         if(box) closeLed(box);
         return box ? fb("/" + box + "/lenhMo", "PUT", 0) : null;
       }).then(function(){
+        // Khép lượt thao tác tại tủ: khối unBox hiện dòng đã xong, không
+        // còn nút trả / nút bỏ hàng trả nữa.
+        if(unboxPanelCode === code) finishUnboxPanel(code, "Đã bỏ hàng trả · Đơn " + code + " — chờ shipper đến lấy. Tiền hoàn do shipper thỏa thuận với bạn.");
         showMsg("msgRecvList", "Đã bỏ hàng trả · Đơn " + code + " — chờ shipper lấy.", "ok");
         refresh();
       });
@@ -3993,29 +3989,43 @@ var qrcode = function() {
             + '<button class="btn blue" type="button" data-get-otp="' + esc(code) + '">Lấy mã</button></div>';
         }
       } else if(st === "dang_lay"){
-        html += '<div class="confirm"><div class="c-title">Đã mở · Đơn ' + esc(code) + '</div>'
-          + ''
-          + '<button class="btn blue" data-pickup="' + esc(code) + '">Đã lấy</button></div>';
+        // Lượt nhận hàng đang diễn ra tại tủ. Khối unBox ở khung "Mở hộp"
+        // đang hiện cho đơn này thì mọi nút thao tác nằm ở đó (quay unBox,
+        // rồi chọn giữ/trả hàng), thẻ đơn chỉ nhắc việc để không trùng nút.
+        // Không còn khối unBox (vd vừa tải lại trang) thì thẻ đơn hiện nút:
+        // chưa quay unBox chỉ có "Đã lấy hàng"; đã có video unBox gắn vào
+        // đơn mới hiện thêm "Trả hàng".
+        if(unboxPanelCode === code){
+          html += '<div class="transfer"><div class="t-title">Đang mở hộp · Đơn ' + esc(code) + '</div>'
+            + '<div class="t-note">Quay unBox ở khung Mở hộp — quay xong chọn Đã lấy hàng hoặc Trả hàng ngay tại đó.</div></div>';
+        } else if(d.videoUnbox && !d.traHangDaDung){
+          if(returnConfirm === code){
+            html += '<div class="confirm"><div class="c-title">Trả hàng · Đơn ' + esc(code) + '?</div>'
+              + '<div class="c-sub">Bỏ hàng lại vào ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "hộp") + ', đóng cửa hộp. Tiền hoàn do shipper thỏa thuận với bạn.</div>'
+              + '<button class="btn blue" type="button" data-return-yes="' + esc(code) + '">Xác nhận trả</button>'
+              + '<button class="btn ghost" type="button" data-return-no="' + esc(code) + '">Hủy</button></div>';
+          } else {
+            html += '<div class="confirm"><div class="c-title">Đã quay unBox xong · Đơn ' + esc(code) + '</div>'
+              + '<div class="c-sub">Ưng ý thì giữ hàng. Không ưng thì trả ngay tại tủ — bỏ hàng lại vào hộp đang mở.</div>'
+              + '<button class="btn blue" type="button" data-pickup="' + esc(code) + '">Đã lấy hàng</button>'
+              + '<button class="btn ghost" type="button" data-return="' + esc(code) + '">Trả hàng</button></div>';
+          }
+        } else {
+          html += '<div class="confirm"><div class="c-title">Đã mở · Đơn ' + esc(code) + '</div>'
+            + '<div class="c-sub">Chưa quay unBox cho đơn này nên không có nút Trả hàng.</div>'
+            + '<button class="btn blue" type="button" data-pickup="' + esc(code) + '">Đã lấy hàng</button></div>';
+        }
       } else if(st === "da_thu_hoi"){
         // Shipper đã quay lại lấy hàng khỏi hộp (khách không nhận): không
         // còn nút lấy mã, OTP nhận (nếu đã cấp) đã bị vô hiệu, không trả được.
         html += '<div class="transfer"><div class="t-title">Shipper đã thu hồi hàng</div>'
           + '<div class="t-note">Shipper đã lấy hàng lại khỏi hộp lúc ' + esc(fmtTime(d.thuHoiLuc)) + ', đơn đã kết thúc. Liên hệ shipper nếu vẫn muốn nhận hàng.</div></div>';
       } else if(st === "hoan_thanh"){
-        // Đã lấy hàng xong mới trả được, mỗi đơn một lần. Đơn vừa hoàn
-        // thành trong 24 giờ vẫn nằm ở danh sách chính nên nút trả hiện
-        // ngay sau unBox; quá 24 giờ đơn vào khối đơn cũ, nút vẫn ở đó.
-        if(!d.traHangDaDung){
-          if(returnConfirm === code){
-            html += '<div class="confirm"><div class="c-title">Trả hàng · Đơn ' + esc(code) + '?</div>'
-              + '<div class="c-sub">Bạn sẽ bỏ hàng lại vào tủ. Tiền hoàn do shipper thỏa thuận với bạn.</div>'
-              + '<button class="btn blue" type="button" data-return-yes="' + esc(code) + '">Xác nhận trả</button>'
-              + '<button class="btn ghost" type="button" data-return-no="' + esc(code) + '">Hủy</button></div>';
-          } else {
-            html += '<div class="confirm"><div class="c-title">Không ưng ý?</div>'
-              + '<button class="btn ghost" type="button" data-return="' + esc(code) + '">Trả hàng</button></div>';
-          }
-        }
+        // Đơn đã hoàn thành là đơn cũ: ẩn sau "Xem đơn cũ" và KHÔNG có nút
+        // Trả hàng — trả chỉ chọn ngay trong lượt nhận hàng sau khi quay
+        // unBox, đã bấm "Đã lấy hàng" thì không trả được nữa.
+        html += '<div class="transfer"><div class="t-note">Đã lấy hàng'
+          + (d.layHangLuc ? ' lúc ' + esc(fmtTime(d.layHangLuc)) : '') + ' — đơn đã hoàn thành.</div></div>';
       } else if(st === "cho_tra"){
         var traExpired = d.otpTra && d.otpTraHetHan && Date.now() > d.otpTraHetHan && !d.otpTraDaDung;
         if(d.otpTra && !traExpired){
@@ -4030,10 +4040,15 @@ var qrcode = function() {
             + '<button class="btn blue" type="button" data-return-new-otp="' + esc(code) + '">Lấy mã mới</button></div>';
         }
       } else if(st === "dang_tra"){
-        html += '<div class="confirm"><div class="c-title">Đã mở · Đơn ' + esc(code) + '</div>'
-          + '<div class="c-sub">Bỏ hàng vào ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "hộp") + ', đóng cửa hộp rồi bấm nút bên dưới.</div>'
-          + '<button class="btn blue" type="button" data-return-deposit-done="' + esc(code) + '">Đã bỏ hàng trả</button>'
-          + '<button class="btn ghost" type="button" data-return-reopen="' + esc(code) + '">Mở hộp</button></div>';
+        if(unboxPanelCode === code){
+          html += '<div class="transfer"><div class="t-title">Hàng trả · Đơn ' + esc(code) + '</div>'
+            + '<div class="t-note">Bỏ hàng lại vào hộp, đóng cửa rồi bấm Đã bỏ hàng trả ở khung Mở hộp.</div></div>';
+        } else {
+          html += '<div class="confirm"><div class="c-title">Hàng trả · Đơn ' + esc(code) + '</div>'
+            + '<div class="c-sub">Bỏ hàng vào ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "hộp") + ', đóng cửa hộp rồi bấm nút bên dưới.</div>'
+            + '<button class="btn blue" type="button" data-return-deposit-done="' + esc(code) + '">Đã bỏ hàng trả</button>'
+            + '<button class="btn ghost" type="button" data-return-reopen="' + esc(code) + '">Mở hộp</button></div>';
+        }
       } else if(st === "cho_lay_tra"){
         html += '<div class="transfer"><div class="t-title">Hàng trả</div>'
           + '<div class="t-note">Đã bỏ hàng trả vào ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "tủ") + ' lúc ' + esc(fmtTime(d.boHangTraLuc)) + ' — chờ shipper đến lấy. Tiền hoàn do shipper thỏa thuận với bạn.</div></div>';
@@ -4058,7 +4073,10 @@ var qrcode = function() {
       });
     });
     $("recvList").querySelectorAll("[data-pickup]").forEach(function(b){
-      b.addEventListener("click", function(){ confirmPickup(b.getAttribute("data-pickup")); });
+      b.addEventListener("click", function(){
+        b.disabled = true; b.textContent = "Đang lưu…";
+        confirmPickup(b.getAttribute("data-pickup"));
+      });
     });
     $("recvList").querySelectorAll("[data-return]").forEach(function(b){
       b.addEventListener("click", function(){
@@ -4729,6 +4747,7 @@ var qrcode = function() {
   $("btnLogout").addEventListener("click", function(){
     currentUser = null;
     returnConfirm = null;
+    unboxPanelCode = null; unboxDoneCode = null; unboxChoiceCode = null;
     showOldReceiver = false;
     $("inOtpRecv").value = "";
     unboxStopTimer();
@@ -4748,10 +4767,11 @@ var qrcode = function() {
     showScreen("auth");
   });
 
-  /* ---------- Người nhận: OTP nhận / OTP trả -> lenhMo của đúng hộp ----------
-     Cùng một khung nhập mã: mã khớp OTP trả của đơn đang cho_tra thì mở
-     hộp trả để bỏ hàng vào (không quay unBox lại, video cũ giữ nguyên);
-     mã khớp OTP nhận thì mở hộp lấy hàng như trước. */
+  /* ---------- Người nhận: OTP nhận -> lenhMo của đúng hộp ----------
+     Mã khớp OTP nhận thì mở hộp lấy hàng và hiện khối quay unBox; quay
+     xong mới chọn giữ hàng / trả hàng ngay tại tủ, không cần OTP trả.
+     (Mã khớp OTP trả của đơn đang cho_tra chỉ còn để xử lý nốt các lượt
+     trả đã tạo theo cách cũ.) */
   $("btnRecv").addEventListener("click", function(){
     if(!currentUser){ showMsg("msgRecv", "Cần đăng nhập.", "err"); return; }
     var v = $("inOtpRecv").value.trim();
@@ -4885,20 +4905,109 @@ var qrcode = function() {
     unboxCleanupStream();
     if(unbox.url){ try { URL.revokeObjectURL(unbox.url); } catch(e){} unbox.url = null; }
     unbox.code = code; unbox.recording = false; unbox.chunks = [];
+    unboxPanelCode = code; unboxDoneCode = null; unboxChoiceCode = null;
+    returnConfirm = null;
     var host = $("unboxPanel");
     if(!host) return;
     host.innerHTML = '<div class="unbox">'
       + '<div class="unbox-title">Quay cảnh mở hộp · Đơn ' + esc(code) + '</div>'
-      + '<div class="unbox-note">Video vừa lưu về máy này, vừa tải lên Supabase Storage để xem lại trên trang quản lý (link công khai — không quay nội dung nhạy cảm).</div>'
+      + '<div class="unbox-note">Quay xong mới hiện lựa chọn giữ hàng / trả hàng. Video lưu về máy này và tải lên hệ thống để xem lại (link công khai — không quay nội dung nhạy cảm).</div>'
       + '<video id="unboxVideo" autoplay muted playsinline style="display:none"></video>'
       + '<div class="unbox-bar"><span class="unbox-timer" id="unboxTimer">00:00 / 01:00</span><span id="unboxState">Sẵn sàng</span></div>'
       + '<button class="btn blue" type="button" id="btnUnbox">unBox</button>'
       + '<button class="btn" type="button" id="btnUnboxStop" style="display:none">Dừng</button>'
       + '<div class="msg" id="msgUnbox"></div>'
       + '<div class="unbox-err" id="unboxErrDetail" style="display:none"></div>'
+      + '<div id="unboxActions"></div>'
       + '</div>';
     $("btnUnbox").addEventListener("click", startUnbox);
     $("btnUnboxStop").addEventListener("click", stopUnbox);
+    showUnboxInitialActions(code);
+  }
+  // Trước khi quay unBox: chỉ có lựa chọn giữ hàng — chưa quay thì không
+  // có nút "Trả hàng" ở bất cứ đâu.
+  function showUnboxInitialActions(code){
+    var host = $("unboxActions"); if(!host) return;
+    unboxChoiceCode = null;
+    host.innerHTML = '<div class="confirm"><div class="c-title">Ưng ý với hàng?</div>'
+      + '<div class="c-sub">Muốn trả hàng thì bấm unBox quay video trước — quay xong mới hiện nút Trả hàng.</div>'
+      + '<button class="btn ghost" type="button" id="btnPickupPanel">Đã lấy hàng</button></div>';
+    $("btnPickupPanel").addEventListener("click", function(){
+      this.disabled = true; this.textContent = "Đang lưu…";
+      confirmPickup(code);
+    });
+  }
+  // Quay unBox xong: hiện hai lựa chọn rõ ràng ngay tại tủ — giữ hàng
+  // ("Đã lấy hàng", hoàn thành như cũ, sau đó không trả được nữa) hoặc
+  // không ưng ý thì "Trả hàng" bỏ hàng lại vào chính hộp đang mở.
+  function showUnboxChoices(code){
+    var host = $("unboxActions"); if(!host) return;
+    unboxChoiceCode = code;
+    host.innerHTML = '<div class="confirm"><div class="c-title">Đã quay unBox xong · Đơn ' + esc(code) + '</div>'
+      + '<div class="c-sub">Ưng ý thì giữ hàng. Không ưng thì trả ngay tại tủ — bỏ hàng lại vào hộp đang mở.</div>'
+      + '<button class="btn blue" type="button" id="btnPickupPanel">Đã lấy hàng</button>'
+      + '<button class="btn ghost" type="button" id="btnReturnPanel">Trả hàng</button></div>';
+    $("btnPickupPanel").addEventListener("click", function(){
+      this.disabled = true; this.textContent = "Đang lưu…";
+      confirmPickup(code);
+    });
+    $("btnReturnPanel").addEventListener("click", function(){
+      returnConfirm = code;
+      showReturnConfirmPanel(code);
+    });
+    render();
+  }
+  // Xác nhận ngắn trước khi trả: bỏ hàng lại vào hộp đang mở, tiền hoàn
+  // do shipper thỏa thuận với khách.
+  function showReturnConfirmPanel(code){
+    var host = $("unboxActions"); if(!host) return;
+    var d = data.don[code] || {};
+    var box = orderBoxId(d) || d.tuId;
+    host.innerHTML = '<div class="confirm"><div class="c-title">Trả hàng · Đơn ' + esc(code) + '?</div>'
+      + '<div class="c-sub">Bỏ hàng lại vào ' + esc(BOX_LABEL[box] || box || "hộp đang mở") + ', đóng cửa hộp. Tiền hoàn do shipper thỏa thuận với bạn.</div>'
+      + '<button class="btn blue" type="button" id="btnReturnYesPanel">Xác nhận trả</button>'
+      + '<button class="btn ghost" type="button" id="btnReturnNoPanel">Hủy</button></div>';
+    $("btnReturnYesPanel").addEventListener("click", function(){
+      this.disabled = true; this.textContent = "Đang lưu…";
+      startReturn(code);
+    });
+    $("btnReturnNoPanel").addEventListener("click", function(){
+      returnConfirm = null;
+      showUnboxChoices(code);
+    });
+  }
+  // Đã xác nhận trả: khách bỏ hàng lại vào chính hộp đang mở, đóng cửa,
+  // bấm "Đã bỏ hàng trả" — không cần OTP trả vì khách đang đứng tại tủ.
+  function showReturnDepositPanel(code, box){
+    var host = $("unboxActions"); if(!host) return;
+    unboxChoiceCode = code;
+    var btnStart = $("btnUnbox"); if(btnStart) btnStart.style.display = "none";
+    host.innerHTML = '<div class="confirm"><div class="c-title">Bỏ hàng trả vào ' + esc(BOX_LABEL[box] || box || "hộp") + '</div>'
+      + '<div class="c-sub">Đặt hàng vào hộp, đóng cửa hộp rồi bấm nút bên dưới. Shipper sẽ đến lấy hàng trả.</div>'
+      + '<button class="btn blue" type="button" id="btnReturnDepositPanel">Đã bỏ hàng trả</button>'
+      + '<button class="btn ghost" type="button" id="btnReturnReopenPanel">Mở hộp</button></div>';
+    $("btnReturnDepositPanel").addEventListener("click", function(){
+      this.disabled = true; this.textContent = "Đang lưu…";
+      confirmReturnDeposit(code);
+    });
+    $("btnReturnReopenPanel").addEventListener("click", function(){
+      this.disabled = true; this.textContent = "Đang mở…";
+      reopenReturnDeposit(code);
+      var self = this;
+      setTimeout(function(){ self.disabled = false; self.textContent = "Mở hộp"; }, 3000);
+    });
+  }
+  // Khép lượt thao tác tại tủ trong khối unBox (đã lấy hàng / đã bỏ hàng
+  // trả): chỉ còn dòng kết quả, không còn nút giữ/trả hàng nào.
+  function finishUnboxPanel(code, message){
+    if(unboxPanelCode === code) unboxPanelCode = null;
+    if(unboxDoneCode === code) unboxDoneCode = null;
+    if(unboxChoiceCode === code) unboxChoiceCode = null;
+    if(returnConfirm === code) returnConfirm = null;
+    var btnStart = $("btnUnbox"); if(btnStart) btnStart.style.display = "none";
+    var btnStop = $("btnUnboxStop"); if(btnStop) btnStop.style.display = "none";
+    var host = $("unboxActions");
+    if(host) host.innerHTML = '<div class="transfer"><div class="t-note">' + esc(message) + '</div></div>';
   }
   function startUnbox(){
     if(unbox.recording) return;
@@ -4935,6 +5044,9 @@ var qrcode = function() {
       var btnStart = $("btnUnbox"), btnStop = $("btnUnboxStop");
       if(btnStart) btnStart.style.display = "none";
       if(btnStop) btnStop.style.display = "";
+      // Đang quay thì ẩn lựa chọn giữ/trả hàng; quay xong mới hiện lại.
+      var actions = $("unboxActions"); if(actions) actions.innerHTML = "";
+      unboxChoiceCode = null;
       if(stateEl){ stateEl.textContent = "Đang quay…"; stateEl.className = "rec-on"; }
       rec.start(1000);
       unbox.startedAt = Date.now();
@@ -5299,7 +5411,10 @@ var qrcode = function() {
     }
     var btnStart = $("btnUnbox"), btnStop = $("btnUnboxStop");
     if(btnStop) btnStop.style.display = "none";
-    if(btnStart){ btnStart.style.display = ""; btnStart.textContent = "unBox"; }
+    // Chỉ cho quay lại khi đơn còn đang ở lượt nhận hàng; đã giữ hàng /
+    // đã chọn trả thì không quay lại nữa.
+    var stillPicking = !code || !data.don[code] || data.don[code].trangThai === "dang_lay";
+    if(btnStart){ btnStart.style.display = stillPicking ? "" : "none"; btnStart.textContent = "unBox"; }
     var stateEl = $("unboxState");
     if(stateEl){ stateEl.textContent = "Đã quay xong"; stateEl.className = ""; }
     var t = $("unboxTimer");
@@ -5314,6 +5429,14 @@ var qrcode = function() {
     if(!code){
       showUnboxMsg("Đã lưu " + tenFile + " về máy.", "ok");
       return;
+    }
+    // Đã quay xong video unBox cho đơn này: NGAY LÚC NÀY mới hiện lựa
+    // chọn "Đã lấy hàng" / "Trả hàng" (video tiếp tục tải lên và gắn vào
+    // đơn ở bước dưới). Đơn không còn ở lượt nhận hàng nữa (đã bấm "Đã
+    // lấy hàng" trong lúc quay) thì không hiện nút trả.
+    if(!data.don[code] || data.don[code].trangThai === "dang_lay"){
+      unboxDoneCode = code;
+      showUnboxChoices(code);
     }
     // (b) Gắn thông tin video vào đúng bản ghi đơn trên Firebase.
     var info = { tenFile: tenFile, quayLuc: quayLuc, thoiLuongGiay: durationSec };
@@ -5361,19 +5484,37 @@ var qrcode = function() {
     unboxCleanupStream();
   });
 
-  /* ---------- Người nhận: xác nhận đã lấy hàng -> hoàn thành, hộp trống ---------- */
+  /* ---------- Người nhận: "Đã lấy hàng" -> hoàn thành, hộp trống ----------
+     Giữ hàng thì đơn khép lại ở hoan_thanh và KHÔNG trả được nữa (nút
+     "Trả hàng" chỉ có ngay trong lượt nhận hàng, sau khi quay unBox,
+     trước khi bấm nút này). Đọc lại đơn mới nhất và kiểm tra đúng chủ
+     đơn + còn dang_lay trước khi ghi như các luồng khác. */
   function confirmPickup(code){
-    var d = data.don[code];
-    if(!d || d.trangThai !== "dang_lay") return;
-    if(normPhone(recvId(d)) !== currentUser) return;
-    var box = d.tuId;
-    fb("/don/" + code, "PATCH", { trangThai: "hoan_thanh", layHangLuc: Date.now() }).then(function(){
-      return box ? fb("/" + box, "PATCH", { donDangChua: null }) : null;
-    }).then(function(){
-      showMsg("msgRecvList", "Xong · Đơn " + code + " hoàn thành. Không ưng ý thì bấm Trả hàng ngay trong đơn.", "ok");
-      refresh();
+    if(!currentUser){ showMsg("msgRecvList", "Cần đăng nhập.", "err"); return; }
+    fb("/don/" + code).then(function(latest){
+      var d = latest || data.don[code];
+      if(!d){ showMsg("msgRecvList", "Không thấy đơn " + code + ".", "err"); refresh(); return null; }
+      if(normPhone(recvId(d)) !== currentUser){
+        showMsg("msgRecvList", "Đơn " + code + " không phải của bạn.", "err"); refresh(); return null;
+      }
+      if(d.trangThai !== "dang_lay"){
+        showMsg("msgRecvList", "Đơn " + code + " không đang mở hộp lấy hàng.", "info"); refresh(); return null;
+      }
+      var box = d.tuId;
+      var patch = { trangThai: "hoan_thanh", layHangLuc: Date.now() };
+      return fb("/don/" + code, "PATCH", patch).then(function(){
+        applyLocalPatch(code, patch);
+        if(box) closeLed(box);
+        return box ? fb("/" + box, "PATCH", { donDangChua: null, lenhMo: 0 }) : null;
+      }).then(function(){
+        if(unboxPanelCode === code) finishUnboxPanel(code, "Đã lấy hàng · Đơn " + code + " hoàn thành.");
+        else { if(unboxDoneCode === code) unboxDoneCode = null; if(returnConfirm === code) returnConfirm = null; }
+        showMsg("msgRecvList", "Xong · Đơn " + code + " hoàn thành.", "ok");
+        refresh();
+      });
     }).catch(function(e){
       showMsg("msgRecvList", "Lỗi: " + e.message, "err");
+      refresh();
     });
   }
 })();
