@@ -366,8 +366,8 @@
         </div>
 
         <div class="card">
-          <h2>Mở hộp nhận</h2>
-          <label for="inOtpRecv">OTP nhận</label>
+          <h2>Mở hộp</h2>
+          <label for="inOtpRecv">OTP</label>
           <input type="tel" class="otp-input" id="inOtpRecv" inputmode="numeric" maxlength="6" placeholder="______" autocomplete="one-time-code" />
           <button class="btn blue" id="btnRecv">Mở hộp</button>
           <div class="msg" id="msgRecv"></div>
@@ -2710,6 +2710,8 @@ var qrcode = function() {
   // đơn đã mở hộp thu hồi đang chờ bấm "Đã lấy hàng lại" (chỉ trong phiên).
   var reclaimConfirm = null;
   var reclaimOpen = {};
+  // Trả hàng sau unBox: mã đơn người nhận đang chờ xác nhận trả (chỉ trong phiên).
+  var returnConfirm = null;
   // Đơn cũ đã kết thúc (hoàn thành / đã thu hồi) mặc định ẩn ở cả hai giao
   // diện; chỉ hiện khi người dùng bấm "Xem đơn cũ". Trạng thái này chỉ giữ
   // trong phiên mở trang và được đặt lại mỗi lần đăng nhập.
@@ -3246,14 +3248,43 @@ var qrcode = function() {
       case "dang_lay": return { t: "Đang mở", c: "" };
       case "hoan_thanh": return { t: "Hoàn thành", c: "green" };
       case "da_thu_hoi": return { t: "Đã thu hồi", c: "red" };
+      case "cho_tra": return { t: "Hàng trả · Chờ bỏ vào tủ", c: "" };
+      case "dang_tra": return { t: "Hàng trả · Đang mở", c: "" };
+      case "cho_lay_tra": return { t: "Hàng trả · Chờ shipper lấy", c: "" };
+      case "dang_lay_tra": return { t: "Hàng trả · Đang mở", c: "" };
+      case "da_tra_hang": return { t: "Đã trả hàng", c: "blue" };
       default: return { t: d.trangThai || "—", c: "" };
     }
+  }
+  /* ---------- Trả hàng sau unBox ----------
+     Đơn đã hoàn thành (khách đã lấy hàng) được trả MỘT lần: người nhận xác
+     nhận trả -> hệ thống giữ một hộp đang trống (ưu tiên hộp cũ của đơn),
+     sinh OTP trả 6 số hạn 10 phút dùng một lần (cho_tra) -> nhập OTP trả ở
+     khung "Mở hộp" để mở hộp (dang_tra) -> bỏ hàng vào, đóng cửa, bấm
+     "Đã bỏ hàng trả" (cho_lay_tra) -> shipper chủ đơn bấm "Lấy hàng trả"
+     mở hộp (dang_lay_tra) -> "Đã lấy hàng trả" khép đơn ở da_tra_hang, hộp
+     trống lại. Hộp trả lưu ở tuTraId (tuId gốc giữ nguyên), hộp bị chiếm
+     suốt luồng trả như đơn thường; videoUnbox không bị đụng tới để hai
+     phía đối chiếu tình trạng hàng. Tiền hoàn do shipper thỏa thuận với
+     khách, hệ thống không tự hoàn tiền. */
+  function isReturnState(st){
+    return st === "cho_tra" || st === "dang_tra" || st === "cho_lay_tra" || st === "dang_lay_tra";
+  }
+  // Hộp đơn đang gắn với: luồng trả/đã trả dùng hộp trả, còn lại hộp gốc.
+  function orderBoxId(d){
+    if(!d) return null;
+    if((isReturnState(d.trangThai) || d.trangThai === "da_tra_hang") && d.tuTraId) return d.tuTraId;
+    return d.tuId || null;
+  }
+  // Đơn còn chiếm hộp khi chưa kết thúc; hoàn thành/thu hồi/đã trả thì hộp trống.
+  function orderOccupiesBox(d){
+    return !!d && d.trangThai !== "hoan_thanh" && d.trangThai !== "da_thu_hoi" && d.trangThai !== "da_tra_hang";
   }
   function activeOrderForBox(boxId){
     var codes = Object.keys(data.don || {});
     for(var i = 0; i < codes.length; i++){
       var d = data.don[codes[i]];
-      if(d && d.tuId === boxId && d.trangThai !== "hoan_thanh" && d.trangThai !== "da_thu_hoi") return { code: codes[i], don: d };
+      if(d && orderBoxId(d) === boxId && orderOccupiesBox(d)) return { code: codes[i], don: d };
     }
     return null;
   }
@@ -3306,15 +3337,31 @@ var qrcode = function() {
   /* Thứ tự HIỂN THỊ danh sách đơn (cả shipper lẫn người nhận): đơn mới
      nhất lên đầu — giảm dần theo thời gian tạo đơn (taoLuc) — để tiện thao
      tác. sortedCodes() tăng dần vẫn giữ nguyên cho logic nội bộ (đối chiếu
-     SePay, xác nhận bỏ hàng). Đơn đang xử lí luôn hiện ở khối trên; đơn cũ
-     đã kết thúc (hoàn thành / đã thu hồi) ẩn mặc định, chỉ hiện ở khối
-     dưới khi người dùng bấm "Xem đơn cũ" (bấm lại "Ẩn đơn cũ" để ẩn).
-     Không có đơn cũ thì không hiện nút. */
+     SePay, xác nhận bỏ hàng). Đơn đang xử lí luôn hiện ở khối trên — kể cả
+     đơn đang chờ shipper lấy hàng trả. Đơn vừa kết thúc trong vòng 24 giờ
+     (hoàn thành / đã thu hồi / đã trả hàng) cũng vẫn hiện ở danh sách
+     chính cả hai phía, để khách vừa unBox xong bấm "Trả hàng" ngay, không
+     phải mở "Xem đơn cũ"; đơn kết thúc cũ hơn 24 giờ mới ẩn mặc định, chỉ
+     hiện ở khối dưới khi người dùng bấm "Xem đơn cũ" (bấm lại "Ẩn đơn cũ"
+     để ẩn). Không có đơn cũ thì không hiện nút. */
   function displayCodes(){
     return sortedCodes().slice().reverse();
   }
+  var RECENT_DONE_MS = 24 * 60 * 60 * 1000;
+  // Mốc kết thúc của đơn đã khép lại, theo từng trạng thái cuối.
+  function finishedAt(d){
+    if(!d) return 0;
+    if(d.trangThai === "hoan_thanh") return Number(d.layHangLuc || 0);
+    if(d.trangThai === "da_thu_hoi") return Number(d.thuHoiLuc || 0);
+    if(d.trangThai === "da_tra_hang") return Number(d.layHangTraLuc || 0);
+    return 0;
+  }
   function isOldOrder(d){
-    return !!d && (d.trangThai === "hoan_thanh" || d.trangThai === "da_thu_hoi");
+    if(!d || (d.trangThai !== "hoan_thanh" && d.trangThai !== "da_thu_hoi" && d.trangThai !== "da_tra_hang")) return false;
+    var at = finishedAt(d);
+    // Thiếu mốc kết thúc (đơn cũ) thì coi như đơn cũ; vừa kết thúc trong
+    // 24 giờ thì chưa phải đơn cũ — vẫn nằm ở danh sách chính.
+    return !(at > 0 && Date.now() - at <= RECENT_DONE_MS);
   }
   function oldOrdersButtonHtml(show, attr){
     return '<button class="btn ghost small old-toggle" type="button" ' + attr
@@ -3337,7 +3384,7 @@ var qrcode = function() {
       var occ = activeOrderForBox(b);
       html += '<div class="box' + (occ ? " busy" : "") + '">'
         + '<div class="box-top"><span class="box-name">' + BOX_LABEL[b] + '</span>'
-        + '<span class="pill' + (occ ? " busy" : "") + '">' + (occ ? "Có đơn" : "Trống") + '</span></div>'
+        + '<span class="pill' + (occ ? " busy" : "") + '">' + (occ ? (isReturnState(occ.don.trangThai) ? "Hàng trả" : "Có đơn") : "Trống") + '</span></div>'
         + '<div class="box-id">/' + b + '</div>'
         + '</div>';
     });
@@ -3351,7 +3398,7 @@ var qrcode = function() {
       var occ = activeOrderForBox(b);
       if(!occ) anyFree = true;
       opts += '<option value="' + b + '"' + (occ ? " disabled" : "") + '>'
-        + BOX_LABEL[b] + (occ ? " — có đơn" : " — trống") + '</option>';
+        + BOX_LABEL[b] + (occ ? (isReturnState(occ.don.trangThai) ? " — hàng trả" : " — có đơn") : " — trống") + '</option>';
     });
     if(!anyFree) opts = '<option value="">Hết hộp trống</option>' + opts;
     sel.innerHTML = opts;
@@ -3391,7 +3438,7 @@ var qrcode = function() {
       var html = "";
       var st = statusInfo(d);
       html += '<div class="row-item"><div class="who"><b>' + esc(code) + ' · ' + esc(d.tenHang) + '</b>'
-        + '<span>' + esc(BOX_LABEL[d.tuId] || d.tuId || "—") + ' · ' + esc(recvId(d)) + ' · ' + fmt(d.soTien) + '</span></div>'
+        + '<span>' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "—") + ' · ' + esc(recvId(d)) + ' · ' + fmt(d.soTien) + '</span></div>'
         + '<span class="st ' + st.c + '">' + esc(st.t) + '</span></div>'
         + videoLineHtml(d)
         + deadlineHtml(d);
@@ -3415,6 +3462,23 @@ var qrcode = function() {
         html += '<div class="transfer"><div class="t-note">Đã mở — chờ lấy hàng.</div></div>';
       } else if(d.trangThai === "da_thu_hoi"){
         html += '<div class="transfer"><div class="t-note">Đã thu hồi hàng lúc ' + esc(fmtTime(d.thuHoiLuc)) + ' — hộp đã trống lại.</div></div>';
+      } else if(d.trangThai === "cho_tra"){
+        html += '<div class="transfer"><div class="t-title">Hàng trả</div>'
+          + '<div class="t-note">Khách sắp bỏ hàng trả vào ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "tủ") + '.</div></div>';
+      } else if(d.trangThai === "dang_tra"){
+        html += '<div class="transfer"><div class="t-title">Hàng trả</div>'
+          + '<div class="t-note">Khách đang bỏ hàng trả vào ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "tủ") + '.</div></div>';
+      } else if(d.trangThai === "cho_lay_tra"){
+        html += '<div class="confirm"><div class="c-title">Hàng trả · Đơn ' + esc(code) + '</div>'
+          + '<div class="c-sub">Khách đã bỏ hàng trả vào ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "tủ") + ' lúc ' + esc(fmtTime(d.boHangTraLuc)) + '. Đến tủ rồi bấm nút bên dưới để mở hộp.</div>'
+          + '<button class="btn" data-return-pickup="' + esc(code) + '">Lấy hàng trả</button></div>';
+      } else if(d.trangThai === "dang_lay_tra"){
+        html += '<div class="confirm"><div class="c-title">Hàng trả · Đơn ' + esc(code) + '</div>'
+          + '<div class="c-sub">Hộp đã mở — lấy hàng trả ra, đóng cửa hộp rồi bấm nút bên dưới.</div>'
+          + '<button class="btn" data-return-pickup-done="' + esc(code) + '">Đã lấy hàng trả</button>'
+          + '<button class="btn ghost" data-return-pickup-reopen="' + esc(code) + '">Mở hộp</button></div>';
+      } else if(d.trangThai === "da_tra_hang"){
+        html += '<div class="transfer"><div class="t-note">Đã lấy hàng trả lúc ' + esc(fmtTime(d.layHangTraLuc)) + ' — hộp đã trống lại.</div></div>';
       }
       // Nút thu hồi chỉ hiện khi đơn đã bỏ hàng và khách CHƯA thanh toán
       // (cho_thanh_toan), bất kể đã quá hạn hay chưa. Đơn đã thanh toán
@@ -3465,6 +3529,24 @@ var qrcode = function() {
       b.addEventListener("click", function(){
         b.disabled = true; b.textContent = "Đang lưu…";
         completeReclaim(b.getAttribute("data-reclaim-done"));
+      });
+    });
+    $("shipperOrders").querySelectorAll("[data-return-pickup]").forEach(function(b){
+      b.addEventListener("click", function(){
+        b.disabled = true; b.textContent = "Đang mở hộp…";
+        startReturnPickup(b.getAttribute("data-return-pickup"));
+      });
+    });
+    $("shipperOrders").querySelectorAll("[data-return-pickup-reopen]").forEach(function(b){
+      b.addEventListener("click", function(){
+        b.disabled = true; b.textContent = "Đang mở…";
+        reopenReturnPickup(b.getAttribute("data-return-pickup-reopen"));
+      });
+    });
+    $("shipperOrders").querySelectorAll("[data-return-pickup-done]").forEach(function(b){
+      b.addEventListener("click", function(){
+        b.disabled = true; b.textContent = "Đang lưu…";
+        completeReturnPickup(b.getAttribute("data-return-pickup-done"));
       });
     });
     wireVideoEmbeds($("shipperOrders"));
@@ -3572,6 +3654,229 @@ var qrcode = function() {
     });
   }
 
+
+  /* ---------- Trả hàng sau unBox: các bước ghi dữ liệu ----------
+     Mọi bước đều đọc lại dữ liệu mới nhất và kiểm tra đúng chủ đơn + đúng
+     trạng thái trước khi ghi, như các luồng gửi/nhận/thu hồi hiện có. */
+  function returnOtp(d){
+    var otp = otp6();
+    var guard = 0;
+    while((otp === String(d.otpGui || "") || otp === String(d.otpNhan || "") || otp === String(d.otpTra || "")) && guard < 20){
+      otp = otp6(); guard++;
+    }
+    return otp;
+  }
+  function applyLocalPatch(code, patch){
+    var cur = data.don[code] || {};
+    Object.keys(patch).forEach(function(k){
+      if(patch[k] === null) delete cur[k]; else cur[k] = patch[k];
+    });
+    data.don[code] = cur;
+  }
+  // Người nhận xác nhận trả: chỉ đơn hoan_thanh của chính mình, chưa từng
+  // trả. Đọc toàn bộ /don để chọn hộp trống thật tại thời điểm bấm (ưu
+  // tiên hộp cũ của đơn); hết hộp trống thì báo rõ, không tạo lượt trả.
+  function startReturn(code){
+    if(!currentUser){ showMsg("msgRecvList", "Cần đăng nhập.", "err"); return; }
+    fb("/don").then(function(all){
+      all = all || {};
+      data.don = all;
+      var d = all[code];
+      if(!d){ returnConfirm = null; showMsg("msgRecvList", "Không thấy đơn " + code + ".", "err"); refresh(); return null; }
+      if(normPhone(recvId(d)) !== currentUser){
+        returnConfirm = null;
+        showMsg("msgRecvList", "Đơn " + code + " không phải của bạn.", "err"); refresh(); return null;
+      }
+      if(d.trangThai !== "hoan_thanh" || d.traHangDaDung){
+        returnConfirm = null;
+        showMsg("msgRecvList", "Đơn " + code + " không trả được nữa.", "info"); refresh(); return null;
+      }
+      var occupied = {};
+      Object.keys(all).forEach(function(k){
+        var o = all[k];
+        if(o && orderOccupiesBox(o) && orderBoxId(o)) occupied[orderBoxId(o)] = true;
+      });
+      var box = null;
+      if(d.tuId && BOXES.indexOf(d.tuId) !== -1 && !occupied[d.tuId]) box = d.tuId;
+      else {
+        for(var i = 0; i < BOXES.length; i++){
+          if(!occupied[BOXES[i]]){ box = BOXES[i]; break; }
+        }
+      }
+      if(!box){
+        returnConfirm = null;
+        render();
+        showMsg("msgRecvList", "Hết hộp trống — chưa tạo lượt trả cho đơn " + code + ". Thử lại khi có hộp trống.", "err");
+        return null;
+      }
+      var now = Date.now();
+      var patch = {
+        trangThai: "cho_tra", tuTraId: box,
+        otpTra: returnOtp(d), otpTraHetHan: now + 10 * 60 * 1000,
+        otpTraDaDung: false, otpTraSinhLuc: now,
+        traHangDaDung: true, yeuCauTraLuc: now
+      };
+      return fb("/don/" + code, "PATCH", patch).then(function(){
+        applyLocalPatch(code, patch);
+        return fb("/" + box, "PATCH", { donDangChua: code, lenhMo: 0 });
+      }).then(function(){
+        returnConfirm = null;
+        render();
+        showMsg("msgRecvList", "Đã tạo lượt trả · Đơn " + code + " · " + (BOX_LABEL[box] || box) + ". Nhập OTP trả để mở hộp.", "ok");
+        refresh();
+      });
+    }).catch(function(e){
+      returnConfirm = null;
+      showMsg("msgRecvList", "Lỗi trả hàng: " + e.message, "err");
+      refresh();
+    });
+  }
+  // OTP trả hết hạn chưa dùng: cấp mã mới, mã cũ vô hiệu ngay, hộp trả vẫn giữ.
+  function renewReturnOtp(code){
+    if(!currentUser){ showMsg("msgRecvList", "Cần đăng nhập.", "err"); return; }
+    fb("/don/" + code).then(function(latest){
+      var d = latest || data.don[code];
+      if(!d){ showMsg("msgRecvList", "Không thấy đơn " + code + ".", "err"); refresh(); return null; }
+      if(normPhone(recvId(d)) !== currentUser){
+        showMsg("msgRecvList", "Đơn " + code + " không phải của bạn.", "err"); refresh(); return null;
+      }
+      if(d.trangThai !== "cho_tra" || d.otpTraDaDung){
+        showMsg("msgRecvList", "Đơn " + code + " không chờ bỏ hàng trả.", "info"); refresh(); return null;
+      }
+      var now = Date.now();
+      var patch = { otpTra: returnOtp(d), otpTraHetHan: now + 10 * 60 * 1000, otpTraDaDung: false, otpTraSinhLuc: now };
+      return fb("/don/" + code, "PATCH", patch).then(function(){
+        applyLocalPatch(code, patch);
+        render();
+        showMsg("msgRecvList", "Đã có OTP trả mới — xem trong đơn " + code + ".", "ok");
+      });
+    }).catch(function(e){
+      showMsg("msgRecvList", "Lỗi lấy mã: " + e.message, "err");
+      refresh();
+    });
+  }
+  // Mở lại hộp trả khi cửa đã đóng mà chưa bấm xác nhận (OTP trả đã dùng).
+  function reopenReturnDeposit(code){
+    if(!currentUser){ showMsg("msgRecvList", "Cần đăng nhập.", "err"); return; }
+    fb("/don/" + code).then(function(latest){
+      var d = latest || data.don[code];
+      if(!d || normPhone(recvId(d)) !== currentUser || d.trangThai !== "dang_tra"){
+        showMsg("msgRecvList", "Đơn " + code + " không đang bỏ hàng trả.", "info"); refresh(); return null;
+      }
+      var box = orderBoxId(d);
+      return Promise.all([ fb("/" + box + "/lenhMo", "PUT", 1), pulseLed(box, "closeRecv") ]).then(function(res){
+        var ledOk = !!(res && res[1]);
+        showMsg("msgRecvList", "Đã mở " + (BOX_LABEL[box] || box) + " · Đơn " + code + (ledOk ? "" : " (lỗi ghi chân LED)"), ledOk ? "ok" : "info");
+        render();
+      });
+    }).catch(function(e){
+      showMsg("msgRecvList", "Lỗi mở hộp: " + e.message, "err");
+      refresh();
+    });
+  }
+  // Người nhận đã bỏ hàng trả vào hộp và đóng cửa: chờ shipper lấy.
+  function confirmReturnDeposit(code){
+    if(!currentUser){ showMsg("msgRecvList", "Cần đăng nhập.", "err"); return; }
+    fb("/don/" + code).then(function(latest){
+      var d = latest || data.don[code];
+      if(!d){ showMsg("msgRecvList", "Không thấy đơn " + code + ".", "err"); refresh(); return null; }
+      if(normPhone(recvId(d)) !== currentUser){
+        showMsg("msgRecvList", "Đơn " + code + " không phải của bạn.", "err"); refresh(); return null;
+      }
+      if(d.trangThai !== "dang_tra"){
+        showMsg("msgRecvList", "Đơn " + code + " chưa mở hộp trả.", "info"); refresh(); return null;
+      }
+      var box = orderBoxId(d);
+      var patch = { trangThai: "cho_lay_tra", boHangTraLuc: Date.now() };
+      return fb("/don/" + code, "PATCH", patch).then(function(){
+        applyLocalPatch(code, patch);
+        if(box) closeLed(box);
+        return box ? fb("/" + box + "/lenhMo", "PUT", 0) : null;
+      }).then(function(){
+        showMsg("msgRecvList", "Đã bỏ hàng trả · Đơn " + code + " — chờ shipper lấy.", "ok");
+        refresh();
+      });
+    }).catch(function(e){
+      showMsg("msgRecvList", "Lỗi trả hàng: " + e.message, "err");
+      refresh();
+    });
+  }
+  // Shipper chủ đơn đến tủ lấy hàng trả: mở đúng hộp trả như mọi lần mở khác.
+  function startReturnPickup(code){
+    if(!currentShipper){ showMsg("msgShipperOrders", "Cần đăng nhập shipper.", "err"); return; }
+    fb("/don/" + code).then(function(latest){
+      var d = latest || data.don[code];
+      if(!d){ showMsg("msgShipperOrders", "Không thấy đơn " + code + ".", "err"); refresh(); return null; }
+      if(d.sdtShipper !== currentShipper){
+        showMsg("msgShipperOrders", "Đơn " + code + " không phải của bạn.", "err"); refresh(); return null;
+      }
+      if(d.trangThai !== "cho_lay_tra"){
+        showMsg("msgShipperOrders", "Đơn " + code + " không chờ lấy hàng trả.", "info"); refresh(); return null;
+      }
+      var box = orderBoxId(d);
+      var patch = { trangThai: "dang_lay_tra", batDauLayTraLuc: Date.now() };
+      return fb("/don/" + code, "PATCH", patch).then(function(){
+        applyLocalPatch(code, patch);
+        return Promise.all([ fb("/" + box + "/lenhMo", "PUT", 1), pulseLed(box, "closeReclaim") ]);
+      }).then(function(res){
+        var ledOk = !!(res && res[1]);
+        showMsg("msgShipperOrders", "Đã mở " + (BOX_LABEL[box] || box) + " để lấy hàng trả · Đơn " + code + (ledOk ? "" : " (lỗi ghi chân LED)"), ledOk ? "ok" : "info");
+        render();
+      });
+    }).catch(function(e){
+      showMsg("msgShipperOrders", "Lỗi lấy hàng trả: " + e.message, "err");
+      refresh();
+    });
+  }
+  function reopenReturnPickup(code){
+    if(!currentShipper){ showMsg("msgShipperOrders", "Cần đăng nhập shipper.", "err"); return; }
+    fb("/don/" + code).then(function(latest){
+      var d = latest || data.don[code];
+      if(!d || d.sdtShipper !== currentShipper || d.trangThai !== "dang_lay_tra"){
+        showMsg("msgShipperOrders", "Đơn " + code + " không đang lấy hàng trả.", "info"); refresh(); return null;
+      }
+      var box = orderBoxId(d);
+      return Promise.all([ fb("/" + box + "/lenhMo", "PUT", 1), pulseLed(box, "closeReclaim") ]).then(function(res){
+        var ledOk = !!(res && res[1]);
+        showMsg("msgShipperOrders", "Đã mở " + (BOX_LABEL[box] || box) + " · Đơn " + code + (ledOk ? "" : " (lỗi ghi chân LED)"), ledOk ? "ok" : "info");
+        render();
+      });
+    }).catch(function(e){
+      showMsg("msgShipperOrders", "Lỗi mở hộp: " + e.message, "err");
+      refresh();
+    });
+  }
+  // Shipper đã lấy hàng trả: khép đơn, hộp trống lại, OTP trả bị xóa.
+  function completeReturnPickup(code){
+    if(!currentShipper){ showMsg("msgShipperOrders", "Cần đăng nhập shipper.", "err"); return; }
+    fb("/don/" + code).then(function(latest){
+      var d = latest || data.don[code];
+      if(!d){ showMsg("msgShipperOrders", "Không thấy đơn " + code + ".", "err"); refresh(); return null; }
+      if(d.sdtShipper !== currentShipper){
+        showMsg("msgShipperOrders", "Đơn " + code + " không phải của bạn.", "err"); refresh(); return null;
+      }
+      if(d.trangThai !== "dang_lay_tra"){
+        showMsg("msgShipperOrders", "Đơn " + code + " chưa mở hộp lấy hàng trả.", "info"); refresh(); return null;
+      }
+      var box = orderBoxId(d);
+      var patch = {
+        trangThai: "da_tra_hang", layHangTraLuc: Date.now(),
+        otpTra: null, otpTraHetHan: 0, otpTraDaDung: true, otpTraSinhLuc: null
+      };
+      return fb("/don/" + code, "PATCH", patch).then(function(){
+        applyLocalPatch(code, patch);
+        if(box) closeLed(box);
+        return box ? fb("/" + box, "PATCH", { donDangChua: null, lenhMo: 0 }) : null;
+      }).then(function(){
+        showMsg("msgShipperOrders", "Đã lấy hàng trả · Đơn " + code + " khép lại, hộp trống lại.", "ok");
+        refresh();
+      });
+    }).catch(function(e){
+      showMsg("msgShipperOrders", "Lỗi lấy hàng trả: " + e.message, "err");
+      refresh();
+    });
+  }
+
   /* ---------- Shipper: xác nhận THỦ CÔNG đã nhận tiền (đường 1) ----------
      Chỉ tác động khi đơn còn cho_thanh_toan. Đọc lại đơn mới nhất trước khi ghi
      để nếu SePay vừa khớp trước thì không sinh lại OTP mới. */
@@ -3625,11 +3930,11 @@ var qrcode = function() {
       if(normPhone(recvId(d)) !== currentUser) return;
       var st = d.trangThai;
       // Đơn chỉ hiện cho người nhận từ khi hàng đã vào hộp (chờ thanh toán trở đi).
-      if(st !== "cho_thanh_toan" && st !== "da_thanh_toan" && st !== "dang_lay" && st !== "hoan_thanh" && st !== "da_thu_hoi") return;
+      if(st !== "cho_thanh_toan" && st !== "da_thanh_toan" && st !== "dang_lay" && st !== "hoan_thanh" && st !== "da_thu_hoi" && !isReturnState(st) && st !== "da_tra_hang") return;
       var html = "";
       var sti = statusInfo(d);
       var head = '<div class="who"><b>' + esc(d.tenHang) + '</b>'
-        + '<span>' + esc(BOX_LABEL[d.tuId] || d.tuId || "—") + ' · ' + fmt(d.soTien) + ' · <span class="code-tag">' + esc(code) + '</span></span></div>'
+        + '<span>' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "—") + ' · ' + fmt(d.soTien) + ' · <span class="code-tag">' + esc(code) + '</span></span></div>'
         + '<span class="st ' + sti.c + '">' + esc(sti.t) + '</span>';
       html += '<div class="row-item">' + head + '</div>'
         + videoLineHtml(d)
@@ -3693,9 +3998,51 @@ var qrcode = function() {
           + '<button class="btn blue" data-pickup="' + esc(code) + '">Đã lấy</button></div>';
       } else if(st === "da_thu_hoi"){
         // Shipper đã quay lại lấy hàng khỏi hộp (khách không nhận): không
-        // còn nút lấy mã, OTP nhận (nếu đã cấp) đã bị vô hiệu.
+        // còn nút lấy mã, OTP nhận (nếu đã cấp) đã bị vô hiệu, không trả được.
         html += '<div class="transfer"><div class="t-title">Shipper đã thu hồi hàng</div>'
           + '<div class="t-note">Shipper đã lấy hàng lại khỏi hộp lúc ' + esc(fmtTime(d.thuHoiLuc)) + ', đơn đã kết thúc. Liên hệ shipper nếu vẫn muốn nhận hàng.</div></div>';
+      } else if(st === "hoan_thanh"){
+        // Đã lấy hàng xong mới trả được, mỗi đơn một lần. Đơn vừa hoàn
+        // thành trong 24 giờ vẫn nằm ở danh sách chính nên nút trả hiện
+        // ngay sau unBox; quá 24 giờ đơn vào khối đơn cũ, nút vẫn ở đó.
+        if(!d.traHangDaDung){
+          if(returnConfirm === code){
+            html += '<div class="confirm"><div class="c-title">Trả hàng · Đơn ' + esc(code) + '?</div>'
+              + '<div class="c-sub">Bạn sẽ bỏ hàng lại vào tủ. Tiền hoàn do shipper thỏa thuận với bạn.</div>'
+              + '<button class="btn blue" type="button" data-return-yes="' + esc(code) + '">Xác nhận trả</button>'
+              + '<button class="btn ghost" type="button" data-return-no="' + esc(code) + '">Hủy</button></div>';
+          } else {
+            html += '<div class="confirm"><div class="c-title">Không ưng ý?</div>'
+              + '<button class="btn ghost" type="button" data-return="' + esc(code) + '">Trả hàng</button></div>';
+          }
+        }
+      } else if(st === "cho_tra"){
+        var traExpired = d.otpTra && d.otpTraHetHan && Date.now() > d.otpTraHetHan && !d.otpTraDaDung;
+        if(d.otpTra && !traExpired){
+          var traRemainMs = Math.max(0, Number(d.otpTraHetHan) - Date.now());
+          var traRemainTxt = String(Math.floor(traRemainMs / 60000)).padStart(2, "0") + ":" + String(Math.floor((traRemainMs % 60000) / 1000)).padStart(2, "0");
+          html += '<div class="row-item"><div class="who"><b>OTP trả · ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "") + '</b>'
+            + '<span>Nhập mã này ở khung Mở hộp. Còn <b data-countdown="' + Number(d.otpTraHetHan) + '">' + traRemainTxt + '</b></span></div>'
+            + '<span class="otp-inline">' + esc(d.otpTra) + '</span></div>';
+        } else {
+          html += '<div class="transfer"><div class="t-title">Mã hết hạn</div>'
+            + '<div class="t-note">Hộp trả vẫn được giữ cho đơn này. Lấy mã mới bên dưới.</div>'
+            + '<button class="btn blue" type="button" data-return-new-otp="' + esc(code) + '">Lấy mã mới</button></div>';
+        }
+      } else if(st === "dang_tra"){
+        html += '<div class="confirm"><div class="c-title">Đã mở · Đơn ' + esc(code) + '</div>'
+          + '<div class="c-sub">Bỏ hàng vào ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "hộp") + ', đóng cửa hộp rồi bấm nút bên dưới.</div>'
+          + '<button class="btn blue" type="button" data-return-deposit-done="' + esc(code) + '">Đã bỏ hàng trả</button>'
+          + '<button class="btn ghost" type="button" data-return-reopen="' + esc(code) + '">Mở hộp</button></div>';
+      } else if(st === "cho_lay_tra"){
+        html += '<div class="transfer"><div class="t-title">Hàng trả</div>'
+          + '<div class="t-note">Đã bỏ hàng trả vào ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "tủ") + ' lúc ' + esc(fmtTime(d.boHangTraLuc)) + ' — chờ shipper đến lấy. Tiền hoàn do shipper thỏa thuận với bạn.</div></div>';
+      } else if(st === "dang_lay_tra"){
+        html += '<div class="transfer"><div class="t-title">Hàng trả</div>'
+          + '<div class="t-note">Shipper đang lấy hàng trả khỏi ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "tủ") + '.</div></div>';
+      } else if(st === "da_tra_hang"){
+        html += '<div class="transfer"><div class="t-title">Đã trả hàng</div>'
+          + '<div class="t-note">Shipper đã lấy hàng trả lúc ' + esc(fmtTime(d.layHangTraLuc)) + ', đơn đã khép lại.</div></div>';
       }
       if(isOldOrder(d)){ hasOld = true; oldHtml += html; }
       else { hasActive = true; activeHtml += html; }
@@ -3712,6 +4059,42 @@ var qrcode = function() {
     });
     $("recvList").querySelectorAll("[data-pickup]").forEach(function(b){
       b.addEventListener("click", function(){ confirmPickup(b.getAttribute("data-pickup")); });
+    });
+    $("recvList").querySelectorAll("[data-return]").forEach(function(b){
+      b.addEventListener("click", function(){
+        returnConfirm = b.getAttribute("data-return");
+        renderReceiver();
+      });
+    });
+    $("recvList").querySelectorAll("[data-return-no]").forEach(function(b){
+      b.addEventListener("click", function(){
+        returnConfirm = null;
+        renderReceiver();
+      });
+    });
+    $("recvList").querySelectorAll("[data-return-yes]").forEach(function(b){
+      b.addEventListener("click", function(){
+        b.disabled = true; b.textContent = "Đang tạo…";
+        startReturn(b.getAttribute("data-return-yes"));
+      });
+    });
+    $("recvList").querySelectorAll("[data-return-new-otp]").forEach(function(b){
+      b.addEventListener("click", function(){
+        b.disabled = true; b.textContent = "Đang lấy…";
+        renewReturnOtp(b.getAttribute("data-return-new-otp"));
+      });
+    });
+    $("recvList").querySelectorAll("[data-return-reopen]").forEach(function(b){
+      b.addEventListener("click", function(){
+        b.disabled = true; b.textContent = "Đang mở…";
+        reopenReturnDeposit(b.getAttribute("data-return-reopen"));
+      });
+    });
+    $("recvList").querySelectorAll("[data-return-deposit-done]").forEach(function(b){
+      b.addEventListener("click", function(){
+        b.disabled = true; b.textContent = "Đang lưu…";
+        confirmReturnDeposit(b.getAttribute("data-return-deposit-done"));
+      });
     });
     $("recvList").querySelectorAll("[data-get-otp]").forEach(function(b){
       b.addEventListener("click", function(){
@@ -4062,7 +4445,7 @@ var qrcode = function() {
       while(all["DH" + String(n).padStart(3, "0")]) n++;
       var code = "DH" + String(n).padStart(3, "0");
       var busy = Object.keys(all).some(function(k){
-        return all[k] && all[k].tuId === box && all[k].trangThai !== "hoan_thanh" && all[k].trangThai !== "da_thu_hoi";
+        return all[k] && orderBoxId(all[k]) === box && orderOccupiesBox(all[k]);
       });
       if(busy) throw new Error("BOX_BUSY");
       var don = {
@@ -4076,7 +4459,9 @@ var qrcode = function() {
         otpNhanHetHan: 0,
         otpGuiDaDung: false, otpNhanDaDung: false,
         maGiaoDichSePay: null, cachXacNhan: null, thanhToanLuc: null,
-        khopBang: null
+        khopBang: null,
+        traHangDaDung: false, tuTraId: null, otpTra: null,
+        otpTraHetHan: 0, otpTraDaDung: false, otpTraSinhLuc: null
       };
       return fb("/don/" + code, "PUT", don).then(function(){
         return fb("/" + box, "PATCH", { donDangChua: code, lenhMo: 0 });
@@ -4343,6 +4728,7 @@ var qrcode = function() {
 
   $("btnLogout").addEventListener("click", function(){
     currentUser = null;
+    returnConfirm = null;
     showOldReceiver = false;
     $("inOtpRecv").value = "";
     unboxStopTimer();
@@ -4362,20 +4748,48 @@ var qrcode = function() {
     showScreen("auth");
   });
 
-  /* ---------- Người nhận: OTP nhận -> lenhMo của đúng hộp ---------- */
+  /* ---------- Người nhận: OTP nhận / OTP trả -> lenhMo của đúng hộp ----------
+     Cùng một khung nhập mã: mã khớp OTP trả của đơn đang cho_tra thì mở
+     hộp trả để bỏ hàng vào (không quay unBox lại, video cũ giữ nguyên);
+     mã khớp OTP nhận thì mở hộp lấy hàng như trước. */
   $("btnRecv").addEventListener("click", function(){
     if(!currentUser){ showMsg("msgRecv", "Cần đăng nhập.", "err"); return; }
     var v = $("inOtpRecv").value.trim();
     if(v.length !== 6){ showMsg("msgRecv", "OTP cần 6 số.", "err"); return; }
     fb("/don").then(function(all){
       data.don = all || {};
-      var hit = null;
+      var hit = null, returnHit = null;
       Object.keys(data.don).forEach(function(code){
         var d = data.don[code];
         // Chỉ tìm trong các đơn gán cho đúng tài khoản đang đăng nhập.
         if(d && normPhone(recvId(d)) === currentUser && d.otpNhan && String(d.otpNhan) === v) hit = { code: code, don: d };
+        if(d && normPhone(recvId(d)) === currentUser && d.otpTra && String(d.otpTra) === v) returnHit = { code: code, don: d };
       });
-      if(!hit){ showMsg("msgRecv", "Mã không đúng — kiểm tra lại trong đơn.", "err"); return; }
+      // OTP trả còn hiệu lực được ưu tiên mở hộp trả.
+      if(returnHit && returnHit.don.trangThai === "cho_tra"){
+        var rd = returnHit.don;
+        if(rd.otpTraDaDung){ showMsg("msgRecv", "OTP trả đã dùng.", "err"); return; }
+        if(rd.otpTraHetHan && Date.now() > rd.otpTraHetHan){
+          showMsg("msgRecv", "Mã hết hạn — lấy mã mới trong đơn.", "err"); return;
+        }
+        var rbox = orderBoxId(rd);
+        fb("/don/" + returnHit.code, "PATCH", { otpTraDaDung: true, trangThai: "dang_tra", moHopTraLuc: Date.now() }).then(function(){
+          return Promise.all([ fb("/" + rbox + "/lenhMo", "PUT", 1), pulseLed(rbox, "closeRecv") ]);
+        }).then(function(res){
+          var ledOk = !!(res && res[1]);
+          showMsg("msgRecv", "Đã mở " + (BOX_LABEL[rbox] || rbox) + " để trả hàng · " + returnHit.code + (ledOk ? "" : " (lỗi ghi chân LED)"), ledOk ? "ok" : "info");
+          $("inOtpRecv").value = "";
+          refresh();
+        }).catch(function(e){
+          showMsg("msgRecv", "Lỗi mở hộp: " + e.message, "err");
+        });
+        return;
+      }
+      if(!hit){
+        if(returnHit) showMsg("msgRecv", "OTP trả đã dùng.", "err");
+        else showMsg("msgRecv", "Mã không đúng — kiểm tra lại trong đơn.", "err");
+        return;
+      }
       var d = hit.don;
       if(!d.daThanhToan){
         showMsg("msgRecv", "Đơn " + hit.code + " chưa thanh toán.", "err"); return;
@@ -4956,7 +5370,7 @@ var qrcode = function() {
     fb("/don/" + code, "PATCH", { trangThai: "hoan_thanh", layHangLuc: Date.now() }).then(function(){
       return box ? fb("/" + box, "PATCH", { donDangChua: null }) : null;
     }).then(function(){
-      showMsg("msgRecvList", "Xong · Đơn " + code + " hoàn thành.", "ok");
+      showMsg("msgRecvList", "Xong · Đơn " + code + " hoàn thành. Không ưng ý thì bấm Trả hàng ngay trong đơn.", "ok");
       refresh();
     }).catch(function(e){
       showMsg("msgRecvList", "Lỗi: " + e.message, "err");
