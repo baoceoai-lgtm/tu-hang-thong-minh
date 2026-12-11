@@ -93,6 +93,7 @@
   .btn:disabled{opacity:.45;cursor:not-allowed}
   .btn.small{width:auto;padding:10px 16px;font-size:15px;margin-top:0;min-height:48px}
   .btn.ghost{background:var(--surface);color:var(--ink);border-color:var(--line)}
+  .btn.small.old-toggle{width:100%;margin-top:12px}
   .msg{border-radius:12px;padding:11px 13px;font-size:15px;margin-top:12px;display:none;line-height:1.55}
   .msg.show{display:block}
   .msg.ok{background:var(--green-soft);color:var(--green)}
@@ -2709,6 +2710,11 @@ var qrcode = function() {
   // đơn đã mở hộp thu hồi đang chờ bấm "Đã lấy hàng lại" (chỉ trong phiên).
   var reclaimConfirm = null;
   var reclaimOpen = {};
+  // Đơn cũ đã kết thúc (hoàn thành / đã thu hồi) mặc định ẩn ở cả hai giao
+  // diện; chỉ hiện khi người dùng bấm "Xem đơn cũ". Trạng thái này chỉ giữ
+  // trong phiên mở trang và được đặt lại mỗi lần đăng nhập.
+  var showOldShipper = false;
+  var showOldReceiver = false;
 
   function fb(path, method, body){
     // Chuẩn hoá path: luôn bắt đầu bằng "/" để URL thành ...app/don.json
@@ -3297,6 +3303,24 @@ var qrcode = function() {
       return (da.taoLuc || 0) - (db.taoLuc || 0) || (a < b ? -1 : 1);
     });
   }
+  /* Thứ tự HIỂN THỊ danh sách đơn (cả shipper lẫn người nhận): đơn mới
+     nhất lên đầu — giảm dần theo thời gian tạo đơn (taoLuc) — để tiện thao
+     tác. sortedCodes() tăng dần vẫn giữ nguyên cho logic nội bộ (đối chiếu
+     SePay, xác nhận bỏ hàng). Đơn đang xử lí luôn hiện ở khối trên; đơn cũ
+     đã kết thúc (hoàn thành / đã thu hồi) ẩn mặc định, chỉ hiện ở khối
+     dưới khi người dùng bấm "Xem đơn cũ" (bấm lại "Ẩn đơn cũ" để ẩn).
+     Không có đơn cũ thì không hiện nút. */
+  function displayCodes(){
+    return sortedCodes().slice().reverse();
+  }
+  function isOldOrder(d){
+    return !!d && (d.trangThai === "hoan_thanh" || d.trangThai === "da_thu_hoi");
+  }
+  function oldOrdersButtonHtml(show, attr){
+    return '<button class="btn ghost small old-toggle" type="button" ' + attr
+      + ' aria-expanded="' + (show ? "true" : "false") + '">'
+      + (show ? "Ẩn đơn cũ" : "Xem đơn cũ") + '</button>';
+  }
 
   /* ---------- Điều hướng: màn hình đăng nhập chung -> đúng một giao diện theo vai trò ---------- */
   function showScreen(name){
@@ -3357,13 +3381,14 @@ var qrcode = function() {
     // bỏ qua lượt vẽ (poll sau sẽ cập nhật) để video không bị reset.
     if(playingVideoIn($("shipperOrders"))) return;
     var savedPos = videoPositions($("shipperOrders"));
-    var html = "";
-    sortedCodes().forEach(function(code){
+    var activeHtml = "", oldHtml = "", hasActive = false, hasOld = false;
+    displayCodes().forEach(function(code){
       var d = data.don[code];
       if(!d) return;
       // Chỉ hiện đơn có sdtShipper trùng tài khoản đang đăng nhập. Đơn test cũ
       // không có trường sdtShipper thì không thuộc về shipper nào — không hiện.
       if(!currentShipper || d.sdtShipper !== currentShipper) return;
+      var html = "";
       var st = statusInfo(d);
       html += '<div class="row-item"><div class="who"><b>' + esc(code) + ' · ' + esc(d.tenHang) + '</b>'
         + '<span>' + esc(BOX_LABEL[d.tuId] || d.tuId || "—") + ' · ' + esc(recvId(d)) + ' · ' + fmt(d.soTien) + '</span></div>'
@@ -3399,8 +3424,19 @@ var qrcode = function() {
       if(d.trangThai === "cho_thanh_toan"){
         html += reclaimHtml(code);
       }
+      if(isOldOrder(d)){ hasOld = true; oldHtml += html; }
+      else { hasActive = true; activeHtml += html; }
     });
-    $("shipperOrders").innerHTML = html || '<p class="empty">Chưa có đơn.</p>';
+    var html = activeHtml;
+    if(!hasActive) html += '<p class="empty">' + (hasOld ? "Chưa có đơn mới." : "Chưa có đơn.") + '</p>';
+    if(hasOld) html += oldOrdersButtonHtml(showOldShipper, "data-toggle-old-shipper") + (showOldShipper ? oldHtml : "");
+    $("shipperOrders").innerHTML = html;
+    $("shipperOrders").querySelectorAll("[data-toggle-old-shipper]").forEach(function(b){
+      b.addEventListener("click", function(){
+        showOldShipper = !showOldShipper;
+        renderShipperOrders();
+      });
+    });
     $("shipperOrders").querySelectorAll("[data-confirm-pay]").forEach(function(b){
       b.addEventListener("click", function(){
         b.disabled = true; b.textContent = "Đang lưu…";
@@ -3581,8 +3617,8 @@ var qrcode = function() {
     var savedPos = videoPositions($("recvList"));
     $("userNameLabel").textContent = currentUser;
 
-    var html = "";
-    sortedCodes().forEach(function(code){
+    var activeHtml = "", oldHtml = "", hasActive = false, hasOld = false;
+    displayCodes().forEach(function(code){
       var d = data.don[code];
       if(!d) return;
       // Chỉ hiện đơn được gán cho đúng số điện thoại đang đăng nhập.
@@ -3590,6 +3626,7 @@ var qrcode = function() {
       var st = d.trangThai;
       // Đơn chỉ hiện cho người nhận từ khi hàng đã vào hộp (chờ thanh toán trở đi).
       if(st !== "cho_thanh_toan" && st !== "da_thanh_toan" && st !== "dang_lay" && st !== "hoan_thanh" && st !== "da_thu_hoi") return;
+      var html = "";
       var sti = statusInfo(d);
       var head = '<div class="who"><b>' + esc(d.tenHang) + '</b>'
         + '<span>' + esc(BOX_LABEL[d.tuId] || d.tuId || "—") + ' · ' + fmt(d.soTien) + ' · <span class="code-tag">' + esc(code) + '</span></span></div>'
@@ -3660,8 +3697,19 @@ var qrcode = function() {
         html += '<div class="transfer"><div class="t-title">Shipper đã thu hồi hàng</div>'
           + '<div class="t-note">Shipper đã lấy hàng lại khỏi hộp lúc ' + esc(fmtTime(d.thuHoiLuc)) + ', đơn đã kết thúc. Liên hệ shipper nếu vẫn muốn nhận hàng.</div></div>';
       }
+      if(isOldOrder(d)){ hasOld = true; oldHtml += html; }
+      else { hasActive = true; activeHtml += html; }
     });
-    $("recvList").innerHTML = html || '<p class="empty">Chưa có đơn.</p>';
+    var html = activeHtml;
+    if(!hasActive) html += '<p class="empty">' + (hasOld ? "Chưa có đơn mới." : "Chưa có đơn.") + '</p>';
+    if(hasOld) html += oldOrdersButtonHtml(showOldReceiver, "data-toggle-old-receiver") + (showOldReceiver ? oldHtml : "");
+    $("recvList").innerHTML = html;
+    $("recvList").querySelectorAll("[data-toggle-old-receiver]").forEach(function(b){
+      b.addEventListener("click", function(){
+        showOldReceiver = !showOldReceiver;
+        renderReceiver();
+      });
+    });
     $("recvList").querySelectorAll("[data-pickup]").forEach(function(b){
       b.addEventListener("click", function(){ confirmPickup(b.getAttribute("data-pickup")); });
     });
@@ -4152,6 +4200,7 @@ var qrcode = function() {
     pendingDual = null;
     $("roleChoice").classList.add("hidden");
     currentShipper = u;
+    showOldShipper = false;
     currentShipperProfile = shipperProfileFrom(rec, u);
     applyShipperProfile();
     showScreen("shipper");
@@ -4162,6 +4211,7 @@ var qrcode = function() {
     pendingDual = null;
     $("roleChoice").classList.add("hidden");
     currentUser = u;
+    showOldReceiver = false;
     showScreen("receiver");
     render();
     refresh();
@@ -4293,6 +4343,7 @@ var qrcode = function() {
 
   $("btnLogout").addEventListener("click", function(){
     currentUser = null;
+    showOldReceiver = false;
     $("inOtpRecv").value = "";
     unboxStopTimer();
     unboxCleanupStream();
@@ -4304,6 +4355,7 @@ var qrcode = function() {
 
   $("btnShipperLogout").addEventListener("click", function(){
     currentShipper = null;
+    showOldShipper = false;
     currentShipperProfile = null;
     $("inOtpSend").value = "";
     render();
