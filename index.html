@@ -3258,11 +3258,13 @@ var qrcode = function() {
        - Đơn đã thanh toán: từ lúc thanh toán được xác nhận (thanhToanLuc —
          cả đường SePay lẫn xác nhận tay đều ghi trường này; đơn cũ chưa có
          thì lùi về mốc chờ thanh toán).
-     Quá hạn KHÔNG tự hủy đơn, KHÔNG tự mở hộp: người nhận vẫn lấy hàng
-     được bình thường nếu đến trước khi shipper bấm thu hồi. Chỉ khi đơn đã
-     quá hạn, shipper chủ đơn mới thấy nút "Lấy hàng lại" để mở hộp thu hồi
-     hàng; bấm "Đã lấy hàng lại" thì đơn kết thúc ở trạng thái da_thu_hoi,
-     hộp trống lại và mọi mã OTP của đơn hết hiệu lực. */
+     Quá hạn KHÔNG tự hủy đơn, KHÔNG tự mở hộp. Shipper chủ đơn thấy nút
+     "Lấy hàng lại" ở đơn đã bỏ hàng còn CHỜ THANH TOÁN (khách chưa trả
+     tiền) — bất cứ lúc nào, không cần chờ quá hạn — để quay lại lấy hàng
+     khi khách không nhận; bấm "Đã lấy hàng lại" thì đơn kết thúc ở trạng
+     thái da_thu_hoi, hộp trống lại. Đơn ĐÃ thanh toán thì không thu hồi
+     được nữa (kể cả quá hạn): khách đã trả tiền, hàng chờ khách đến lấy.
+     Hạn 48 giờ + nhãn "Quá hạn" vẫn giữ nguyên để nhắc việc. */
   var PICKUP_LIMIT_MS = 48 * 60 * 60 * 1000;
   function pickupDeadline(d){
     if(!d) return null;
@@ -3389,10 +3391,12 @@ var qrcode = function() {
       } else if(d.trangThai === "da_thu_hoi"){
         html += '<div class="transfer"><div class="t-note">Đã thu hồi hàng lúc ' + esc(fmtTime(d.thuHoiLuc)) + ' — hộp đã trống lại.</div></div>';
       }
-      // Nút thu hồi chỉ hiện khi đơn ĐÃ QUÁ HẠN lấy hàng (chờ thanh toán quá
-      // hạn hoặc đã thanh toán quá hạn), chưa hoàn thành — và danh sách này
-      // vốn chỉ chứa đơn của đúng shipper đang đăng nhập.
-      if(isOverdue(d) && (d.trangThai === "cho_thanh_toan" || d.trangThai === "da_thanh_toan")){
+      // Nút thu hồi chỉ hiện khi đơn đã bỏ hàng và khách CHƯA thanh toán
+      // (cho_thanh_toan), bất kể đã quá hạn hay chưa. Đơn đã thanh toán
+      // không hiện nút — khách đã trả tiền thì hàng chờ khách đến lấy.
+      // Danh sách này vốn chỉ chứa đơn của đúng shipper đang đăng nhập nên
+      // chỉ chủ đơn thấy nút.
+      if(d.trangThai === "cho_thanh_toan"){
         html += reclaimHtml(code);
       }
     });
@@ -3431,19 +3435,21 @@ var qrcode = function() {
     restoreVideoPositions($("shipperOrders"), savedPos);
   }
 
-  /* ---------- Shipper: thu hồi hàng của đơn đã quá hạn lấy hàng ----------
-     Ba bước, tất cả đều đọc lại đơn mới nhất và kiểm tra shipper đang đăng
-     nhập đúng là chủ đơn trước khi ghi:
-       1) Bấm "Lấy hàng lại" -> hiện hộp xác nhận ngay trong đơn
-          (reclaimHtml): nêu rõ hộp sẽ mở để thu hồi, đơn kết thúc, hộp
-          trống lại; nếu đơn đã thanh toán thì hoàn tiền do shipper tự thỏa
-          thuận với người nhận, hệ thống không tự hoàn.
+  /* ---------- Shipper: quay lại lấy hàng khi khách chưa thanh toán ----------
+     Chỉ áp dụng khi đơn đã bỏ hàng và còn chờ thanh toán (cho_thanh_toan)
+     — khách chưa trả tiền thì shipper lấy hàng lại bất cứ lúc nào, không
+     chờ quá hạn 48 giờ. Đơn đã thanh toán không thu hồi được. Ba bước, tất
+     cả đều đọc lại đơn mới nhất và kiểm tra shipper đang đăng nhập đúng là
+     chủ đơn + đơn còn chờ thanh toán trước khi ghi:
+       1) Bấm "Lấy hàng lại" -> hiện hộp xác nhận ngắn ngay trong đơn
+          (reclaimHtml): hộp sẽ mở để thu hồi, đơn kết thúc, hộp trống lại.
        2) Xác nhận -> mở hộp của đơn đúng như mọi lần mở khác: ghi
           lenhMo=1 vào hộp của đơn và phát xung /led/state vào đúng chân
           PIN của hộp đó, giữ 60 giây kèm nút "Đóng" (pulseLed).
        3) Shipper lấy hàng xong bấm "Đã lấy hàng lại" -> đơn chuyển
-          da_thu_hoi, hộp được giải phóng (donDangChua=null, lenhMo=0),
-          OTP nhận của đơn bị vô hiệu nên người nhận không lấy mã được nữa. */
+          da_thu_hoi, hộp được giải phóng (donDangChua=null, lenhMo=0);
+          người nhận thấy rõ "Shipper đã thu hồi hàng" và không thanh
+          toán / lấy mã được nữa. */
   function reclaimHtml(code){
     if(reclaimOpen[code]){
       return '<div class="confirm"><div class="c-title">Đang thu hồi · Đơn ' + esc(code) + '</div>'
@@ -3452,11 +3458,11 @@ var qrcode = function() {
     }
     if(reclaimConfirm === code){
       return '<div class="confirm"><div class="c-title">Lấy hàng lại · Đơn ' + esc(code) + '?</div>'
-        + '<div class="c-sub">Hộp sẽ mở để bạn thu hồi hàng. Đơn sẽ kết thúc, hộp trống lại cho đơn khác. Nếu đơn đã thanh toán, việc hoàn tiền do bạn thỏa thuận với người nhận — hệ thống không tự hoàn tiền.</div>'
-        + '<button class="btn" data-reclaim-yes="' + esc(code) + '">Xác nhận mở hộp thu hồi</button>'
+        + '<div class="c-sub">Khách chưa thanh toán. Hộp sẽ mở để bạn lấy hàng lại, đơn kết thúc và hộp trống lại.</div>'
+        + '<button class="btn" data-reclaim-yes="' + esc(code) + '">Mở hộp lấy hàng lại</button>'
         + '<button class="btn ghost" data-reclaim-no="' + esc(code) + '">Hủy</button></div>';
     }
-    return '<div class="confirm"><div class="c-title">Đơn đã quá hạn lấy hàng</div>'
+    return '<div class="confirm"><div class="c-title">Khách không nhận?</div>'
       + '<button class="btn ghost" data-reclaim="' + esc(code) + '">Lấy hàng lại</button></div>';
   }
   function startReclaim(code){
@@ -3470,8 +3476,11 @@ var qrcode = function() {
       if(d.trangThai === "hoan_thanh" || d.trangThai === "da_thu_hoi"){
         showMsg("msgShipperOrders", "Đơn " + code + " đã kết thúc.", "info"); refresh(); return null;
       }
-      if(!isOverdue(d)){
-        showMsg("msgShipperOrders", "Đơn " + code + " chưa quá hạn lấy hàng.", "info"); refresh(); return null;
+      // Chỉ thu hồi được khi khách CHƯA thanh toán (đơn còn chờ thanh
+      // toán) — không phụ thuộc quá hạn. Đã thanh toán thì không thu hồi.
+      if(d.trangThai !== "cho_thanh_toan" || d.daThanhToan){
+        reclaimConfirm = null;
+        showMsg("msgShipperOrders", "Đơn " + code + " đã thanh toán hoặc chưa bỏ hàng vào hộp — không lấy hàng lại được.", "info"); refresh(); return null;
       }
       var box = d.tuId;
       reclaimConfirm = null;
@@ -3498,6 +3507,12 @@ var qrcode = function() {
       }
       if(d.trangThai === "hoan_thanh" || d.trangThai === "da_thu_hoi"){
         showMsg("msgShipperOrders", "Đơn " + code + " đã kết thúc.", "info"); refresh(); return null;
+      }
+      // Khách vừa thanh toán trong lúc shipper đang thu hồi thì không kết
+      // thúc đơn theo đường thu hồi nữa — hàng chờ khách đến lấy.
+      if(d.trangThai !== "cho_thanh_toan" || d.daThanhToan){
+        delete reclaimOpen[code];
+        showMsg("msgShipperOrders", "Đơn " + code + " đã thanh toán — không thu hồi được nữa, đóng hộp lại.", "info"); refresh(); return null;
       }
       var box = d.tuId;
       var patch = {
@@ -3640,10 +3655,10 @@ var qrcode = function() {
           + ''
           + '<button class="btn blue" data-pickup="' + esc(code) + '">Đã lấy</button></div>';
       } else if(st === "da_thu_hoi"){
-        // Đơn đã bị shipper thu hồi sau khi quá hạn lấy hàng: không còn nút
-        // lấy mã, mã OTP (nếu có) đã bị vô hiệu ở phía shipper.
+        // Shipper đã quay lại lấy hàng khỏi hộp (khách không nhận): không
+        // còn nút lấy mã, OTP nhận (nếu đã cấp) đã bị vô hiệu.
         html += '<div class="transfer"><div class="t-title">Shipper đã thu hồi hàng</div>'
-          + '<div class="t-note">Đơn quá hạn lấy hàng nên shipper đã lấy hàng lại khỏi hộp. Liên hệ shipper để thỏa thuận nhận hàng / hoàn tiền.</div></div>';
+          + '<div class="t-note">Shipper đã lấy hàng lại khỏi hộp lúc ' + esc(fmtTime(d.thuHoiLuc)) + ', đơn đã kết thúc. Liên hệ shipper nếu vẫn muốn nhận hàng.</div></div>';
       }
     });
     $("recvList").innerHTML = html || '<p class="empty">Chưa có đơn.</p>';
