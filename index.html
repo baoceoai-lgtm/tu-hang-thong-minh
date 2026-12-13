@@ -2884,6 +2884,23 @@ var qrcode = function() {
     }
     return PAYEE_FALLBACK;
   }
+  // Thông tin nhận tiền hoàn của người nhận khi trả hàng.
+  function refundPayeeOf(d){
+    if(d && d.hoanTienSoTaiKhoan && d.hoanTienMaBIN){
+      var b = BANKS[d.hoanTienMaNganHang] || {};
+      return { code: d.hoanTienMaNganHang || "", bin: String(d.hoanTienMaBIN),
+        account: String(d.hoanTienSoTaiKhoan), name: d.hoanTienTenChuTaiKhoan || "",
+        dl: b.dl || "", label: b.label || d.hoanTienMaNganHang || "" };
+    }
+    return null;
+  }
+  function refundDone(d){ return Number(d.soTien) === 0 || !!d.nguoiNhanXacNhanHoan; }
+  var refundDraft = {};
+  function bankOptionsHtml(selected){
+    return Object.keys(BANKS).map(function(k){
+      return '<option value="' + k + '"' + (k === selected ? ' selected' : '') + '>' + BANKS[k].label + '</option>';
+    }).join("");
+  }
   // Chuẩn hoá tên chủ tài khoản: bỏ dấu tiếng Việt, viết hoa (đúng định dạng in trên thẻ/tài khoản ngân hàng).
   function normHolderName(s){
     var t = String(s == null ? "" : s).replace(/đ/g, "d").replace(/Đ/g, "D");
@@ -2912,22 +2929,22 @@ var qrcode = function() {
   // Trường 38/02 dùng "QRIBFTTA" (chuyển tiền tới SỐ TÀI KHOẢN) — không dùng "QRCTRN"
   // (mã đó dành cho chuyển tới SỐ THẺ; app ngân hàng như MB Bank kiểm tra chặt sẽ từ chối mã sai dịch vụ).
   // Quét bằng app ngân hàng/MoMo là ra đúng số tiền, đúng tài khoản của shipper và đúng nội dung SEVQR.
-  function buildVietQRPayload(amount, code, payee){
+  function buildVietQRPayload(amount, code, payee, content){
     var beneficiary = tlv("00", payee.bin) + tlv("01", payee.account);
     var merchant = tlv("00", "A000000727") + tlv("01", beneficiary) + tlv("02", "QRIBFTTA");
     var p = tlv("00", "01") + tlv("01", "12") + tlv("38", merchant)
       + tlv("53", "704") + tlv("54", String(Math.round(Number(amount))))
       + tlv("58", "VN") + tlv("59", normHolderName(payee.name))
-      + tlv("62", tlv("08", transferContent(code)));
+      + tlv("62", tlv("08", content || transferContent(code)));
     p += "6304";
     return p + crc16Ccitt(p);
   }
   // Vẽ mã QR ngay trong trang bằng thư viện nhúng sẵn — không tải ảnh từ bên ngoài.
-  function drawVietQR(canvas, amount, code, payee){
+  function drawVietQR(canvas, amount, code, payee, content){
     try {
       if(typeof qrcode !== "function") throw new Error("NO_QR_LIB");
       var qr = qrcode(0, "M");
-      qr.addData(buildVietQRPayload(amount, code, payee));
+      qr.addData(buildVietQRPayload(amount, code, payee, content));
       qr.make();
       var count = qr.getModuleCount();
       var quiet = 2;
@@ -3474,9 +3491,24 @@ var qrcode = function() {
         html += '<div class="transfer"><div class="t-title">Hàng trả</div>'
           + '<div class="t-note">Khách đang bỏ hàng trả vào ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "tủ") + '.</div></div>';
       } else if(d.trangThai === "cho_lay_tra"){
+        var rp = refundPayeeOf(d);
         html += '<div class="confirm"><div class="c-title">Hàng trả · Đơn ' + esc(code) + '</div>'
-          + '<div class="c-sub">Khách đã bỏ hàng trả vào ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "tủ") + ' lúc ' + esc(fmtTime(d.boHangTraLuc)) + '. Đến tủ rồi bấm nút bên dưới để mở hộp.</div>'
-          + '<button class="btn" data-return-pickup="' + esc(code) + '">Lấy hàng trả</button></div>';
+          + '<div class="c-sub">Khách đã bỏ hàng trả vào ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "tủ") + ' lúc ' + esc(fmtTime(d.boHangTraLuc)) + '.</div>';
+        if(Number(d.soTien) === 0){
+          html += '<div class="c-sub">Đơn 0 đồng, không cần hoàn tiền. Đến tủ rồi bấm nút bên dưới để mở hộp.</div>'
+            + '<button class="btn" data-return-pickup="' + esc(code) + '">Lấy hàng trả</button></div>';
+        } else if(!rp){
+          html += '<div class="c-sub">Chờ khách nhập thông tin chuyển khoản để hoàn ' + esc(fmt(d.soTien)) + '. Khách xác nhận đã nhận tiền hoàn thì mới lấy được hàng ra.</div></div>';
+        } else if(!d.shipperDaChuyenHoan){
+          html += '<div class="c-sub">Chuyển hoàn <b>' + esc(fmt(d.soTien)) + '</b> vào ' + esc(rp.label) + ' · <b>' + esc(rp.account) + '</b> · ' + esc(rp.name) + ', nội dung <b>HOAN ' + esc(code) + '</b>. Quét QR bên dưới hoặc chuyển tay, xong bấm nút xác nhận.</div>'
+            + '<div class="qr-self"><div class="qr-frame"><canvas data-vqr-refund="' + esc(code) + '" width="264" height="264" role="img" aria-label="Mã QR chuyển hoàn đơn ' + esc(code) + '"></canvas></div></div>'
+            + '<button class="btn" data-refund-sent="' + esc(code) + '">Đã chuyển tiền hoàn</button></div>';
+        } else if(!d.nguoiNhanXacNhanHoan){
+          html += '<div class="c-sub">Đã báo chuyển hoàn lúc ' + esc(fmtTime(d.shipperChuyenHoanLuc)) + ' — chờ khách xác nhận đã nhận tiền. Khách xác nhận xong mới lấy được hàng ra.</div></div>';
+        } else {
+          html += '<div class="c-sub">Khách đã xác nhận nhận tiền hoàn lúc ' + esc(fmtTime(d.nguoiNhanXacNhanHoanLuc)) + '. Đến tủ rồi bấm nút bên dưới để mở hộp.</div>'
+            + '<button class="btn" data-return-pickup="' + esc(code) + '">Lấy hàng trả</button></div>';
+        }
       } else if(d.trangThai === "dang_lay_tra"){
         html += '<div class="confirm"><div class="c-title">Hàng trả · Đơn ' + esc(code) + '</div>'
           + '<div class="c-sub">Hộp đã mở — lấy hàng trả ra, đóng cửa hộp rồi bấm nút bên dưới.</div>'
@@ -3535,6 +3567,17 @@ var qrcode = function() {
         b.disabled = true; b.textContent = "Đang lưu…";
         completeReclaim(b.getAttribute("data-reclaim-done"));
       });
+    });
+    $("shipperOrders").querySelectorAll("[data-refund-sent]").forEach(function(b){
+      b.addEventListener("click", function(){
+        b.disabled = true; b.textContent = "Đang lưu…";
+        markRefundSent(b.getAttribute("data-refund-sent"));
+      });
+    });
+    $("shipperOrders").querySelectorAll("canvas[data-vqr-refund]").forEach(function(cv){
+      var ocode = cv.getAttribute("data-vqr-refund");
+      var od = data.don[ocode];
+      if(od) drawVietQR(cv, Number(od.soTien), ocode, refundPayeeOf(od), "HOAN " + ocode);
     });
     $("shipperOrders").querySelectorAll("[data-return-pickup]").forEach(function(b){
       b.addEventListener("click", function(){
@@ -3792,7 +3835,7 @@ var qrcode = function() {
       }).then(function(){
         // Khép lượt thao tác tại tủ: khối unBox hiện dòng đã xong, không
         // còn nút trả / nút bỏ hàng trả nữa.
-        if(unboxPanelCode === code) finishUnboxPanel(code, "Đã bỏ hàng trả · Đơn " + code + " — chờ shipper đến lấy. Tiền hoàn do shipper thỏa thuận với bạn.");
+        if(unboxPanelCode === code) finishUnboxPanel(code, "Đã bỏ hàng trả · Đơn " + code + " — chờ shipper đến lấy. Shipper hoàn tiền vào tài khoản bạn nhập, bạn xác nhận đã nhận thì shipper mới lấy được hàng ra.");
         showMsg("msgRecvList", "Đã bỏ hàng trả · Đơn " + code + " — chờ shipper lấy.", "ok");
         refresh();
       });
@@ -3800,6 +3843,61 @@ var qrcode = function() {
       showMsg("msgRecvList", "Lỗi trả hàng: " + e.message, "err");
       refresh();
     });
+  }
+  // Người nhận nhập thông tin chuyển khoản nhận tiền hoàn.
+  function saveRefundInfo(code){
+    if(!currentUser){ showMsg("msgRecvList", "Cần đăng nhập.", "err"); return; }
+    var bankCode = ($("refundBank-" + code) || {}).value || "";
+    var account = (($("refundAccount-" + code) || {}).value || "").replace(/[\s.\-]/g, "");
+    var name = normHolderName(($("refundName-" + code) || {}).value || "");
+    if(!BANKS[bankCode]){ showMsg("msgRecvList", "Chưa chọn ngân hàng.", "err"); renderReceiver(); return; }
+    if(!/^\d{6,19}$/.test(account)){ showMsg("msgRecvList", "Số tài khoản chưa đúng (6–19 số).", "err"); renderReceiver(); return; }
+    if(!name){ showMsg("msgRecvList", "Thiếu chủ tài khoản.", "err"); renderReceiver(); return; }
+    fb("/don/" + code).then(function(latest){
+      var d = latest || data.don[code];
+      if(!d || normPhone(recvId(d)) !== currentUser || d.trangThai !== "cho_lay_tra"){
+        showMsg("msgRecvList", "Đơn " + code + " không chờ hoàn tiền.", "info"); refresh(); return null;
+      }
+      var patch = { hoanTienMaNganHang: bankCode, hoanTienMaBIN: BANKS[bankCode].bin,
+        hoanTienSoTaiKhoan: account, hoanTienTenChuTaiKhoan: name, hoanTienNhapLuc: Date.now() };
+      return fb("/don/" + code, "PATCH", patch).then(function(){
+        applyLocalPatch(code, patch);
+        showMsg("msgRecvList", "Đã gửi thông tin nhận tiền hoàn · Đơn " + code + " — chờ shipper chuyển tiền.", "ok");
+        refresh();
+      });
+    }).catch(function(e){ showMsg("msgRecvList", "Lỗi gửi thông tin: " + e.message, "err"); refresh(); });
+  }
+  // Shipper báo đã chuyển tiền hoàn (xác nhận bằng nút, chưa đối chiếu tự động).
+  function markRefundSent(code){
+    if(!currentShipper){ showMsg("msgShipperOrders", "Cần đăng nhập shipper.", "err"); return; }
+    fb("/don/" + code).then(function(latest){
+      var d = latest || data.don[code];
+      if(!d || d.sdtShipper !== currentShipper || d.trangThai !== "cho_lay_tra" || !d.hoanTienSoTaiKhoan){
+        showMsg("msgShipperOrders", "Đơn " + code + " chưa có thông tin hoàn tiền.", "info"); refresh(); return null;
+      }
+      var patch = { shipperDaChuyenHoan: true, shipperChuyenHoanLuc: Date.now() };
+      return fb("/don/" + code, "PATCH", patch).then(function(){
+        applyLocalPatch(code, patch);
+        showMsg("msgShipperOrders", "Đã báo chuyển hoàn · Đơn " + code + " — chờ khách xác nhận nhận tiền.", "ok");
+        refresh();
+      });
+    }).catch(function(e){ showMsg("msgShipperOrders", "Lỗi: " + e.message, "err"); refresh(); });
+  }
+  // Người nhận xác nhận đã nhận tiền hoàn: xong bước này shipper mới lấy hàng ra được.
+  function confirmRefundReceived(code){
+    if(!currentUser){ showMsg("msgRecvList", "Cần đăng nhập.", "err"); return; }
+    fb("/don/" + code).then(function(latest){
+      var d = latest || data.don[code];
+      if(!d || normPhone(recvId(d)) !== currentUser || d.trangThai !== "cho_lay_tra" || !d.shipperDaChuyenHoan){
+        showMsg("msgRecvList", "Đơn " + code + " chưa chờ xác nhận tiền hoàn.", "info"); refresh(); return null;
+      }
+      var patch = { nguoiNhanXacNhanHoan: true, nguoiNhanXacNhanHoanLuc: Date.now() };
+      return fb("/don/" + code, "PATCH", patch).then(function(){
+        applyLocalPatch(code, patch);
+        showMsg("msgRecvList", "Đã xác nhận nhận tiền hoàn · Đơn " + code + " — shipper lấy hàng được rồi.", "ok");
+        refresh();
+      });
+    }).catch(function(e){ showMsg("msgRecvList", "Lỗi xác nhận: " + e.message, "err"); refresh(); });
   }
   // Shipper chủ đơn đến tủ lấy hàng trả: mở đúng hộp trả như mọi lần mở khác.
   function startReturnPickup(code){
@@ -3812,6 +3910,9 @@ var qrcode = function() {
       }
       if(d.trangThai !== "cho_lay_tra"){
         showMsg("msgShipperOrders", "Đơn " + code + " không chờ lấy hàng trả.", "info"); refresh(); return null;
+      }
+      if(!refundDone(d)){
+        showMsg("msgShipperOrders", "Khách chưa xác nhận nhận tiền hoàn — chưa lấy hàng ra được.", "info"); refresh(); return null;
       }
       var box = orderBoxId(d);
       var patch = { trangThai: "dang_lay_tra", batDauLayTraLuc: Date.now() };
@@ -4005,7 +4106,7 @@ var qrcode = function() {
         } else if(d.videoUnbox && !d.traHangDaDung){
           if(returnConfirm === code){
             html += '<div class="confirm"><div class="c-title">Trả hàng · Đơn ' + esc(code) + '?</div>'
-              + '<div class="c-sub">Bỏ hàng lại vào ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "hộp") + ', đóng cửa hộp. Tiền hoàn do shipper thỏa thuận với bạn.</div>'
+              + '<div class="c-sub">Bỏ hàng lại vào ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "hộp") + ', đóng cửa hộp. Shipper hoàn tiền vào tài khoản bạn nhập, bạn xác nhận đã nhận thì shipper mới lấy được hàng ra.</div>'
               + '<button class="btn blue" type="button" data-return-yes="' + esc(code) + '">Xác nhận trả</button>'
               + '<button class="btn ghost" type="button" data-return-no="' + esc(code) + '">Hủy</button></div>';
           } else {
@@ -4054,8 +4155,25 @@ var qrcode = function() {
             + '<button class="btn ghost" type="button" data-return-reopen="' + esc(code) + '">Mở hộp</button></div>';
         }
       } else if(st === "cho_lay_tra"){
+        var draft = refundDraft[code] || {};
         html += '<div class="transfer"><div class="t-title">Hàng trả</div>'
-          + '<div class="t-note">Đã bỏ hàng trả vào ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "tủ") + ' lúc ' + esc(fmtTime(d.boHangTraLuc)) + ' — chờ shipper đến lấy. Tiền hoàn do shipper thỏa thuận với bạn.</div></div>';
+          + '<div class="t-note">Đã bỏ hàng trả vào ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "tủ") + ' lúc ' + esc(fmtTime(d.boHangTraLuc)) + '.</div>';
+        if(Number(d.soTien) === 0){
+          html += '<div class="t-note">Đơn 0 đồng, không cần hoàn tiền — chờ shipper đến lấy hàng.</div></div>';
+        } else if(!d.hoanTienSoTaiKhoan){
+          html += '<div class="t-note">Nhập thông tin chuyển khoản để shipper hoàn <b>' + esc(fmt(d.soTien)) + '</b>. Bạn xác nhận đã nhận tiền thì shipper mới lấy được hàng ra.</div>'
+            + '<label>Ngân hàng</label><select id="refundBank-' + esc(code) + '" data-refund-field="bank" data-refund-code="' + esc(code) + '">' + bankOptionsHtml(draft.bank || "VTB") + '</select>'
+            + '<label>Số tài khoản</label><input type="text" id="refundAccount-' + esc(code) + '" data-refund-field="account" data-refund-code="' + esc(code) + '" value="' + esc(draft.account || "") + '" placeholder="Số tài khoản" autocomplete="off" inputmode="numeric" />'
+            + '<label>Chủ tài khoản</label><input type="text" id="refundName-' + esc(code) + '" data-refund-field="name" data-refund-code="' + esc(code) + '" value="' + esc(draft.name || "") + '" placeholder="Tên không dấu" autocomplete="off" />'
+            + '<button class="btn blue" type="button" data-refund-info="' + esc(code) + '">Gửi thông tin nhận tiền hoàn</button></div>';
+        } else if(!d.shipperDaChuyenHoan){
+          html += '<div class="t-note">Đã gửi thông tin nhận tiền hoàn: ' + esc((BANKS[d.hoanTienMaNganHang] || {}).label || d.hoanTienMaNganHang) + ' · ' + esc(d.hoanTienSoTaiKhoan) + ' · ' + esc(d.hoanTienTenChuTaiKhoan) + ' — chờ shipper chuyển ' + esc(fmt(d.soTien)) + '.</div></div>';
+        } else if(!d.nguoiNhanXacNhanHoan){
+          html += '<div class="t-note">Shipper báo đã chuyển hoàn ' + esc(fmt(d.soTien)) + ' lúc ' + esc(fmtTime(d.shipperChuyenHoanLuc)) + '. Kiểm tra tài khoản, nhận được tiền rồi bấm xác nhận — xác nhận xong shipper mới lấy được hàng ra.</div>'
+            + '<button class="btn blue" type="button" data-refund-confirm="' + esc(code) + '">Đã nhận tiền hoàn</button></div>';
+        } else {
+          html += '<div class="t-note">Đã xác nhận nhận tiền hoàn lúc ' + esc(fmtTime(d.nguoiNhanXacNhanHoanLuc)) + ' — chờ shipper đến lấy hàng.</div></div>';
+        }
       } else if(st === "dang_lay_tra"){
         html += '<div class="transfer"><div class="t-title">Hàng trả</div>'
           + '<div class="t-note">Shipper đang lấy hàng trả khỏi ' + esc(BOX_LABEL[orderBoxId(d)] || orderBoxId(d) || "tủ") + '.</div></div>';
@@ -4116,6 +4234,30 @@ var qrcode = function() {
       b.addEventListener("click", function(){
         b.disabled = true; b.textContent = "Đang lưu…";
         confirmReturnDeposit(b.getAttribute("data-return-deposit-done"));
+      });
+    });
+    $("recvList").querySelectorAll("[data-refund-field]").forEach(function(el){
+      el.addEventListener("input", function(){
+        var c = el.getAttribute("data-refund-code");
+        refundDraft[c] = refundDraft[c] || {};
+        refundDraft[c][el.getAttribute("data-refund-field")] = el.value;
+      });
+      el.addEventListener("change", function(){
+        var c = el.getAttribute("data-refund-code");
+        refundDraft[c] = refundDraft[c] || {};
+        refundDraft[c][el.getAttribute("data-refund-field")] = el.value;
+      });
+    });
+    $("recvList").querySelectorAll("[data-refund-info]").forEach(function(b){
+      b.addEventListener("click", function(){
+        b.disabled = true; b.textContent = "Đang gửi…";
+        saveRefundInfo(b.getAttribute("data-refund-info"));
+      });
+    });
+    $("recvList").querySelectorAll("[data-refund-confirm]").forEach(function(b){
+      b.addEventListener("click", function(){
+        b.disabled = true; b.textContent = "Đang lưu…";
+        confirmRefundReceived(b.getAttribute("data-refund-confirm"));
       });
     });
     $("recvList").querySelectorAll("[data-get-otp]").forEach(function(b){
@@ -4972,7 +5114,7 @@ var qrcode = function() {
     var d = data.don[code] || {};
     var box = orderBoxId(d) || d.tuId;
     host.innerHTML = '<div class="confirm"><div class="c-title">Trả hàng · Đơn ' + esc(code) + '?</div>'
-      + '<div class="c-sub">Bỏ hàng lại vào ' + esc(BOX_LABEL[box] || box || "hộp đang mở") + ', đóng cửa hộp. Tiền hoàn do shipper thỏa thuận với bạn.</div>'
+      + '<div class="c-sub">Bỏ hàng lại vào ' + esc(BOX_LABEL[box] || box || "hộp đang mở") + ', đóng cửa hộp. Shipper hoàn tiền vào tài khoản bạn nhập, bạn xác nhận đã nhận thì shipper mới lấy được hàng ra.</div>'
       + '<button class="btn blue" type="button" id="btnReturnYesPanel">Xác nhận trả</button>'
       + '<button class="btn ghost" type="button" id="btnReturnNoPanel">Hủy</button></div>';
     $("btnReturnYesPanel").addEventListener("click", function(){
