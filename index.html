@@ -3020,6 +3020,7 @@ var qrcode = function() {
   // theo nội dung chứa mã đơn "SEVQR <mã đơn>" và số tiền bằng đúng tiền hàng.
   function payMethodLabel(d){
     if(!d) return "";
+    if(d.cachXacNhan === "don_0_dong") return "đơn 0 đồng";
     if(d.cachXacNhan === "thu_cong") return "thủ công";
     if(d.cachXacNhan === "sepay") return "SePay";
     // Đơn cũ chưa có trường cachXacNhan: suy ra từ mã giao dịch SePay.
@@ -3253,7 +3254,7 @@ var qrcode = function() {
       case "cho_gui": return { t: "Chờ gửi", c: "" };
       case "dang_gui": return { t: "Đang mở", c: "" };
       case "cho_thanh_toan": return { t: "Chờ thanh toán", c: "" };
-      case "da_thanh_toan": return { t: "Đã thanh toán", c: "blue" };
+      case "da_thanh_toan": return { t: Number(d.soTien) === 0 ? "Đơn 0 đồng" : "Đã thanh toán", c: "blue" };
       case "dang_lay": return { t: "Đang mở", c: "" };
       case "hoan_thanh": return { t: "Hoàn thành", c: "green" };
       case "da_thu_hoi": return { t: "Đã thu hồi", c: "red" };
@@ -3452,7 +3453,10 @@ var qrcode = function() {
           + ''
           + '<button class="btn" data-confirm-pay="' + esc(code) + '">Xác nhận</button></div>';
       } else if(d.trangThai === "da_thanh_toan"){
-        if(d.cachXacNhan === "thu_cong"){
+        if(d.cachXacNhan === "don_0_dong"){
+          html += '<div class="transfer"><div class="t-title">Đơn 0 đồng</div>'
+            + '<div class="t-note">Không cần thanh toán · Khách đến tủ lấy mã mở hộp.</div></div>';
+        } else if(d.cachXacNhan === "thu_cong"){
           html += '<div class="transfer"><div class="t-title">Đã thanh toán</div>'
             + '<div class="t-note">Lúc ' + esc(fmtTime(d.thanhToanLuc)) + '</div></div>';
         } else {
@@ -3984,7 +3988,7 @@ var qrcode = function() {
             + '<div class="t-note">' + methodNote + 'Lấy mã mới bên dưới.</div>'
             + '<button class="btn blue" type="button" data-get-otp="' + esc(code) + '">Lấy mã</button></div>';
         } else {
-          html += '<div class="transfer"><div class="t-title">Đã thanh toán</div>'
+          html += '<div class="transfer"><div class="t-title">' + (Number(d.soTien) === 0 ? "Đơn 0 đồng" : "Đã thanh toán") + '</div>'
             + '<div class="t-note">' + methodNote + 'Đến tủ rồi lấy mã (hạn 10 phút).</div>'
             + '<button class="btn blue" type="button" data-get-otp="' + esc(code) + '">Lấy mã</button></div>';
         }
@@ -4446,10 +4450,12 @@ var qrcode = function() {
     var phone = normPhone($("inPhone").value);
     var box = $("inBox").value;
     if(!item){ showMsg("msgCreate", "Thiếu tên hàng.", "err"); return; }
-    if(!(amount > 0)){ showMsg("msgCreate", "Số tiền phải > 0.", "err"); return; }
-    if(!bankCode || !bankBin){ showMsg("msgCreate", "Chưa chọn ngân hàng.", "err"); return; }
-    if(!/^\d{6,19}$/.test(bankAccount)){ showMsg("msgCreate", "Số tài khoản chưa đúng (6–19 số).", "err"); return; }
-    if(!bankName){ showMsg("msgCreate", "Thiếu chủ tài khoản.", "err"); return; }
+    if(!(amount >= 0)){ showMsg("msgCreate", "Số tiền phải từ 0 trở lên.", "err"); return; }
+    if(amount > 0){
+      if(!bankCode || !bankBin){ showMsg("msgCreate", "Chưa chọn ngân hàng.", "err"); return; }
+      if(!/^\d{6,19}$/.test(bankAccount)){ showMsg("msgCreate", "Số tài khoản chưa đúng (6–19 số).", "err"); return; }
+      if(!bankName){ showMsg("msgCreate", "Thiếu chủ tài khoản.", "err"); return; }
+    }
     if(!validPhone(phone)){ showMsg("msgCreate", "SĐT chưa đúng (10 số, đầu 0).", "err"); return; }
     if(!box){ showMsg("msgCreate", "Chưa chọn hộp.", "err"); return; }
     var btn = $("btnCreate");
@@ -4559,9 +4565,11 @@ var qrcode = function() {
       // choThanhToanLuc = mốc bắt đầu chờ thanh toán: đối chiếu SePay chỉ được
       // xét các giao dịch phát sinh TỪ mốc này trở đi, giao dịch cũ bỏ qua.
       // Số tiền người nhận phải chuyển = đúng tiền hàng, không cộng đuôi.
-      var patch = { trangThai: "cho_thanh_toan", daGuiLuc: nowDep, choThanhToanLuc: nowDep };
+      var patch = Number(d.soTien) === 0
+        ? { trangThai: "da_thanh_toan", daThanhToan: true, cachXacNhan: "don_0_dong", daGuiLuc: nowDep, choThanhToanLuc: nowDep, thanhToanLuc: nowDep }
+        : { trangThai: "cho_thanh_toan", daGuiLuc: nowDep, choThanhToanLuc: nowDep };
       return fb("/don/" + code, "PATCH", patch).then(function(){
-        showMsg("msgSend", "Đã gửi · " + code + " · Cần chuyển " + fmt(d.soTien), "ok");
+        showMsg("msgSend", Number(d.soTien) === 0 ? "Đã gửi · " + code + " · Đơn 0 đồng, khách lấy mã được ngay" : "Đã gửi · " + code + " · Cần chuyển " + fmt(d.soTien), "ok");
         refresh();
       });
     }).catch(function(e){
