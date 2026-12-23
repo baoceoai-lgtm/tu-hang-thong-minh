@@ -200,7 +200,17 @@
     .row-item .st{align-self:flex-start}
   }
 </style>
-</head>
+<style id="nang-cap-giao-dien">
+:root{--teal:#0b6b6b;--teal2:#129494;--orange:#f0821e;--ink:#20303a;--muted:#64727d;--bg:#eef6f7;--card:#ffffff;--line:#d7e6e7}
+body{background:linear-gradient(180deg,#e8f4f4,#f7fbfb 420px)!important;color:var(--ink)!important;font-family:"Be Vietnam Pro",system-ui,sans-serif!important}
+button{border-radius:14px!important;font-weight:700!important;transition:transform .15s,box-shadow .15s}
+button:active{transform:scale(.98)}
+input,select,textarea{border-radius:12px!important;border:1.5px solid var(--line)!important;padding:12px 14px!important;background:#fff!important}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--teal2)!important;border-color:transparent!important}
+[class*=card],[class*=box],[class*=panel]{border-radius:20px!important;box-shadow:0 8px 28px rgba(11,107,107,.10)!important;border:1px solid var(--line)!important}
+h1,h2,h3{color:var(--teal)!important;letter-spacing:-.02em}
+@media(max-width:640px){body{font-size:16px}button{min-height:48px}}
+</style></head>
 <body>
 <div class="wrap">
 
@@ -332,6 +342,7 @@
           <div class="msg" id="msgSend"></div>
           <div id="closeSend"></div>
           <div id="pendingSend"></div>
+          <div id="shipperUnboxPanel"></div>
         </div>
       </div>
 
@@ -3081,9 +3092,8 @@ var qrcode = function() {
   // /don/<mã đơn> lúc người nhận dừng quay. Nếu đơn có linkVideo (link
   // công khai trên Supabase Storage) thì hiện trình phát nhúng phát ngay
   // từ link đó; nếu chưa có thì file video chỉ nằm trên thiết bị đã quay.
-  function videoLineHtml(d){
-    if(!d || !d.videoUnbox || !d.videoUnbox.tenFile) return "";
-    var v = d.videoUnbox;
+  function oneVideoLineHtml(label, v){
+    if(!v || !v.tenFile) return "";
     var when = v.quayLuc ? fmtTime(v.quayLuc) : "—";
     var dur = (v.thoiLuongGiay != null && v.thoiLuongGiay !== "") ? " · " + esc(v.thoiLuongGiay) + " giây" : "";
     var link = "";
@@ -3092,12 +3102,19 @@ var qrcode = function() {
       link = v.linkVideo;
     }
     if(link){
-      return '<div class="video-line">Video unbox: <b>' + esc(v.tenFile) + '</b> · quay lúc ' + esc(when) + dur
+      return '<div class="video-line">' + label + ': <b>' + esc(v.tenFile) + '</b> · quay lúc ' + esc(when) + dur
         + '<video class="video-embed" controls playsinline preload="metadata" src="' + esc(link) + '"></video>'
         + '<div class="video-note"><a href="' + esc(link) + '" target="_blank" rel="noopener">Mở video</a> · Video lưu trên Supabase Storage.</div></div>';
     }
-    return '<div class="video-line">Video unbox: <b>' + esc(v.tenFile) + '</b> · quay lúc ' + esc(when) + dur
+    return '<div class="video-line">' + label + ': <b>' + esc(v.tenFile) + '</b> · quay lúc ' + esc(when) + dur
       + '<div class="video-note">File video lưu trên thiết bị đã quay.</div></div>';
+  }
+  function videoLineHtml(d){
+    if(!d) return "";
+    // videoGuiHang = shipper quay khi bỏ hàng; videoUnbox = người nhận
+    // quay khi mở hộp lấy hàng. Hai trường riêng, không ghi đè nhau.
+    return oneVideoLineHtml("Video gửi hàng", d.videoGuiHang)
+      + oneVideoLineHtml("Video unbox", d.videoUnbox);
   }
   /* ---------- Phát lại video WebM thiếu metadata thời lượng ----------
      Các clip unBox quay bằng MediaRecorder ở các bản trước không có trường
@@ -4684,6 +4701,8 @@ var qrcode = function() {
           showMsg("msgSend", "Đã mở " + (BOX_LABEL[box] || box) + " · " + hit.code + " (lỗi ghi chân LED)", "info");
         }
         $("inOtpSend").value = "";
+        // Mở hộp gửi thành công -> hiện khối quay cảnh bỏ hàng cho shipper.
+        showUnboxPanel(hit.code, "shipper");
         refresh();
       }).catch(function(e){
         showMsg("msgSend", "Lỗi mở hộp: " + e.message, "err");
@@ -4712,6 +4731,11 @@ var qrcode = function() {
         : { trangThai: "cho_thanh_toan", daGuiLuc: nowDep, choThanhToanLuc: nowDep };
       return fb("/don/" + code, "PATCH", patch).then(function(){
         showMsg("msgSend", Number(d.soTien) === 0 ? "Đã gửi · " + code + " · Đơn 0 đồng, khách lấy mã được ngay" : "Đã gửi · " + code + " · Cần chuyển " + fmt(d.soTien), "ok");
+        if(unbox.mode === "shipper" && unbox.code === code && !unbox.recording){
+          var btnStart = $("btnUnbox"); if(btnStart) btnStart.style.display = "none";
+          var actions = $("unboxActions");
+          if(actions) actions.innerHTML = '<div class="transfer"><div class="t-note">Đã gửi · Đơn ' + esc(code) + '.</div></div>';
+        }
         refresh();
       });
     }).catch(function(e){
@@ -4910,6 +4934,10 @@ var qrcode = function() {
 
   $("btnShipperLogout").addEventListener("click", function(){
     currentShipper = null;
+    unboxStopTimer();
+    unboxCleanupStream();
+    unbox.code = null; unbox.recording = false;
+    $("shipperUnboxPanel").innerHTML = "";
     showOldShipper = false;
     currentShipperProfile = null;
     $("inOtpSend").value = "";
@@ -5014,14 +5042,14 @@ var qrcode = function() {
      Không có camera / bị từ chối quyền: chỉ báo ngắn trong khối, luồng
      nhận hàng vẫn hoàn thành bình thường — video là bằng chứng bổ sung. */
   var UNBOX_MAX_SEC = 60;
-  var unbox = { code: null, stream: null, recorder: null, chunks: [], mime: "", startedAt: 0, timer: null, url: null, recording: false };
+  var unbox = { code: null, mode: "receiver", stream: null, recorder: null, chunks: [], mime: "", startedAt: 0, timer: null, url: null, recording: false };
   function unboxPad(n){ return (n < 10 ? "0" : "") + n; }
   function unboxClock(sec){
     sec = Math.max(0, Math.floor(sec));
     return unboxPad(Math.floor(sec / 60)) + ":" + unboxPad(sec % 60);
   }
-  function unboxFilename(code, date, ext){
-    return "unbox_" + String(code) + "_"
+  function unboxFilename(code, date, ext, prefix){
+    return (prefix || "unbox") + "_" + String(code) + "_"
       + date.getFullYear() + unboxPad(date.getMonth() + 1) + unboxPad(date.getDate()) + "_"
       + unboxPad(date.getHours()) + unboxPad(date.getMinutes()) + unboxPad(date.getSeconds())
       + "." + ext;
@@ -5050,21 +5078,27 @@ var qrcode = function() {
   // Hiện khối quay cho đơn vừa mở. Khối nằm trong thẻ "Mở hộp nhận" (ngoài
   // danh sách đơn) nên vòng tự làm mới 3 giây không xoá mất hình đang quay
   // hay clip vừa quay xong.
-  function showUnboxPanel(code){
+  function showUnboxPanel(code, mode){
     unboxStopTimer();
     unboxCleanupStream();
     if(unbox.url){ try { URL.revokeObjectURL(unbox.url); } catch(e){} unbox.url = null; }
-    unbox.code = code; unbox.recording = false; unbox.chunks = [];
-    unboxPanelCode = code; unboxDoneCode = null; unboxChoiceCode = null;
-    returnConfirm = null;
-    var host = $("unboxPanel");
+    unbox.code = code; unbox.mode = (mode === "shipper" ? "shipper" : "receiver");
+    unbox.recording = false; unbox.chunks = [];
+    if(unbox.mode === "receiver"){
+      unboxPanelCode = code; unboxDoneCode = null; unboxChoiceCode = null;
+      returnConfirm = null;
+    }
+    var host = $(unbox.mode === "shipper" ? "shipperUnboxPanel" : "unboxPanel");
     if(!host) return;
+    var isShipper = unbox.mode === "shipper";
     host.innerHTML = '<div class="unbox">'
-      + '<div class="unbox-title">Quay cảnh mở hộp · Đơn ' + esc(code) + '</div>'
-      + '<div class="unbox-note">Quay xong mới hiện lựa chọn giữ hàng / trả hàng. Video lưu về máy này và tải lên hệ thống để xem lại (link công khai — không quay nội dung nhạy cảm).</div>'
+      + '<div class="unbox-title">' + (isShipper ? "Quay cảnh bỏ hàng · Đơn " : "Quay cảnh mở hộp · Đơn ") + esc(code) + '</div>'
+      + '<div class="unbox-note">' + (isShipper
+          ? "Quay lại cảnh bỏ hàng vào tủ làm bằng chứng gửi hàng. Video lưu về máy này và tải lên hệ thống để hai phía xem lại (link công khai — không quay nội dung nhạy cảm). Không quay vẫn bấm Đã gửi bình thường."
+          : "Quay xong mới hiện lựa chọn giữ hàng / trả hàng. Video lưu về máy này và tải lên hệ thống để xem lại (link công khai — không quay nội dung nhạy cảm).") + '</div>'
       + '<video id="unboxVideo" autoplay muted playsinline style="display:none"></video>'
       + '<div class="unbox-bar"><span class="unbox-timer" id="unboxTimer">00:00 / 01:00</span><span id="unboxState">Sẵn sàng</span></div>'
-      + '<button class="btn blue" type="button" id="btnUnbox">unBox</button>'
+      + '<button class="btn blue" type="button" id="btnUnbox">' + (isShipper ? "Quay gửi hàng" : "unBox") + '</button>'
       + '<button class="btn" type="button" id="btnUnboxStop" style="display:none">Dừng</button>'
       + '<div class="msg" id="msgUnbox"></div>'
       + '<div class="unbox-err" id="unboxErrDetail" style="display:none"></div>'
@@ -5072,7 +5106,12 @@ var qrcode = function() {
       + '</div>';
     $("btnUnbox").addEventListener("click", startUnbox);
     $("btnUnboxStop").addEventListener("click", stopUnbox);
-    showUnboxInitialActions(code);
+    if(isShipper){
+      var actions = $("unboxActions");
+      if(actions) actions.innerHTML = '<div class="transfer"><div class="t-note">Bỏ hàng vào hộp, đóng cửa rồi bấm Đã gửi ở phía trên.</div></div>';
+    } else {
+      showUnboxInitialActions(code);
+    }
   }
   // Trước khi quay unBox: chỉ có lựa chọn giữ hàng — chưa quay thì không
   // có nút "Trả hàng" ở bất cứ đâu.
@@ -5195,8 +5234,10 @@ var qrcode = function() {
       if(btnStart) btnStart.style.display = "none";
       if(btnStop) btnStop.style.display = "";
       // Đang quay thì ẩn lựa chọn giữ/trả hàng; quay xong mới hiện lại.
-      var actions = $("unboxActions"); if(actions) actions.innerHTML = "";
-      unboxChoiceCode = null;
+      if(unbox.mode === "receiver"){
+        var actions = $("unboxActions"); if(actions) actions.innerHTML = "";
+        unboxChoiceCode = null;
+      }
       if(stateEl){ stateEl.textContent = "Đang quay…"; stateEl.className = "rec-on"; }
       rec.start(1000);
       unbox.startedAt = Date.now();
@@ -5211,13 +5252,13 @@ var qrcode = function() {
     }).catch(function(err){
       if(stateEl){ stateEl.textContent = "Sẵn sàng"; stateEl.className = ""; }
       if(err && (err.name === "NotAllowedError" || err.name === "SecurityError")){
-        showUnboxMsg("Chưa được phép dùng camera — vẫn lấy hàng bình thường.", "err");
+        showUnboxMsg("Chưa được phép dùng camera — vẫn thao tác bình thường.", "err");
       } else if(err && (err.name === "NotFoundError" || err.name === "OverconstrainedError")){
-        showUnboxMsg("Không tìm thấy camera — vẫn lấy hàng bình thường.", "err");
+        showUnboxMsg("Không tìm thấy camera — vẫn thao tác bình thường.", "err");
       } else if(err && err.name === "NotReadableError"){
-        showUnboxMsg("Camera đang bận — vẫn lấy hàng bình thường.", "err");
+        showUnboxMsg("Camera đang bận — vẫn thao tác bình thường.", "err");
       } else {
-        showUnboxMsg("Không mở được camera — vẫn lấy hàng bình thường.", "err");
+        showUnboxMsg("Không mở được camera — vẫn thao tác bình thường.", "err");
       }
     });
   }
@@ -5533,7 +5574,7 @@ var qrcode = function() {
     var ext = type.indexOf("mp4") !== -1 ? "mp4" : "webm";
     var now = new Date();
     var quayLuc = now.getTime();
-    var tenFile = unboxFilename(code, now, ext);
+    var tenFile = unboxFilename(code, now, ext, unbox.mode === "shipper" ? "gui" : "unbox");
     var rawBlob = new Blob(unbox.chunks, { type: type });
     unbox.chunks = [];
     unboxCleanupStream();
@@ -5563,8 +5604,10 @@ var qrcode = function() {
     if(btnStop) btnStop.style.display = "none";
     // Chỉ cho quay lại khi đơn còn đang ở lượt nhận hàng; đã giữ hàng /
     // đã chọn trả thì không quay lại nữa.
-    var stillPicking = !code || !data.don[code] || data.don[code].trangThai === "dang_lay";
-    if(btnStart){ btnStart.style.display = stillPicking ? "" : "none"; btnStart.textContent = "unBox"; }
+    var isShipperVideo = unbox.mode === "shipper";
+    var stillPicking = !code || !data.don[code]
+      || data.don[code].trangThai === (isShipperVideo ? "dang_gui" : "dang_lay");
+    if(btnStart){ btnStart.style.display = stillPicking ? "" : "none"; btnStart.textContent = isShipperVideo ? "Quay gửi hàng" : "unBox"; }
     var stateEl = $("unboxState");
     if(stateEl){ stateEl.textContent = "Đã quay xong"; stateEl.className = ""; }
     var t = $("unboxTimer");
@@ -5584,15 +5627,17 @@ var qrcode = function() {
     // chọn "Đã lấy hàng" / "Trả hàng" (video tiếp tục tải lên và gắn vào
     // đơn ở bước dưới). Đơn không còn ở lượt nhận hàng nữa (đã bấm "Đã
     // lấy hàng" trong lúc quay) thì không hiện nút trả.
-    if(!data.don[code] || data.don[code].trangThai === "dang_lay"){
+    if(!isShipperVideo && (!data.don[code] || data.don[code].trangThai === "dang_lay")){
       unboxDoneCode = code;
       showUnboxChoices(code);
     }
     // (b) Gắn thông tin video vào đúng bản ghi đơn trên Firebase.
     var info = { tenFile: tenFile, quayLuc: quayLuc, thoiLuongGiay: durationSec };
-    fb("/don/" + code, "PATCH", { videoUnbox: info }).then(function(){
+    var videoField = isShipperVideo ? "videoGuiHang" : "videoUnbox";
+    var patchVideo = {}; patchVideo[videoField] = info;
+    fb("/don/" + code, "PATCH", patchVideo).then(function(){
       var cur = data.don[code] || {};
-      cur.videoUnbox = info;
+      cur[videoField] = info;
       data.don[code] = cur;
       render();
       // (c) Tải video lên Supabase Storage để xem lại được trên trang
@@ -5605,9 +5650,10 @@ var qrcode = function() {
       if(st) st.textContent = "Đang tải video lên…";
       return uploadUnboxVideo(blob, tenFile).then(function(linkVideo){
         var info2 = { tenFile: tenFile, quayLuc: quayLuc, thoiLuongGiay: durationSec, linkVideo: linkVideo };
-        return fb("/don/" + code, "PATCH", { videoUnbox: info2 }).then(function(){
+        var patchVideo2 = {}; patchVideo2[videoField] = info2;
+        return fb("/don/" + code, "PATCH", patchVideo2).then(function(){
           var cur2 = data.don[code] || {};
-          cur2.videoUnbox = info2;
+          cur2[videoField] = info2;
           data.don[code] = cur2;
           var st2 = $("unboxState");
           if(st2) st2.textContent = "Đã quay xong";
