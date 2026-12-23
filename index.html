@@ -67,7 +67,7 @@
   .back-btn:active{opacity:.85}
   .zone-badge{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.08em;padding:7px 12px;border-radius:999px;text-transform:uppercase;background:var(--accent-soft);color:var(--accent-dark)}
 
-  .boxes{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:14px}
+  .boxes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
   @media (max-width:760px){.boxes{grid-template-columns:1fr}}
   .box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
   .box .box-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -2698,8 +2698,8 @@ var qrcode = function() {
   var $ = function(id){ return document.getElementById(id); };
   // Database Firebase đã nối SePay webhook qua Make (node /giao_dich_sepay).
   var DB = "https://xdkiot-default-rtdb.firebaseio.com";
-  var BOXES = ["tu1", "tu2"];
-  var BOX_LABEL = { tu1: "Hộp 1", tu2: "Hộp 2" };
+  var BOXES = ["tu1", "tu2", "tu3"];
+  var BOX_LABEL = { tu1: "Hộp 1", tu2: "Hộp 2", tu3: "Hộp 3" };
   var data = { tu: {}, don: {}, sepay: {} };
   var connOk = false;
   var refreshing = false;
@@ -2753,8 +2753,8 @@ var qrcode = function() {
     });
   }
   // Ánh xạ hộp -> chân điều khiển trên nút /led/state (cùng database xdkiot):
-  // Hộp 1 -> PIN1, Hộp 2 -> PIN2.
-  var LED_PIN = { tu1: "PIN1", tu2: "PIN2" };
+  // Hộp 1 -> PIN1, Hộp 2 -> PIN2, Hộp 3 -> PIN3.
+  var LED_PIN = { tu1: "PIN1", tu2: "PIN2", tu3: "PIN3" };
   // Xung mở khóa: PATCH 1 vào /led/state rồi giữ tối đa 60 giây mới tự PATCH 0.
   // Trong lúc chân đang 1, giao diện chỗ vừa mở hộp hiện nút "Đóng": bấm vào là
   // ghi 0 ngay và hủy bộ đếm tự tắt. Chỉ được gọi khi mở hộp THÀNH CÔNG (đúng OTP).
@@ -4558,10 +4558,10 @@ var qrcode = function() {
   function refresh(){
     if(refreshing) return;
     refreshing = true;
-    Promise.all([fb("/don"), fb("/tu1"), fb("/tu2"), fb("/giao_dich_sepay")]).then(function(vals){
+    Promise.all([fb("/don"), fb("/tu1"), fb("/tu2"), fb("/tu3"), fb("/giao_dich_sepay")]).then(function(vals){
       data.don = vals[0] || {};
-      data.tu = { tu1: vals[1] || {}, tu2: vals[2] || {} };
-      data.sepay = vals[3] || {};
+      data.tu = { tu1: vals[1] || {}, tu2: vals[2] || {}, tu3: vals[3] || {} };
+      data.sepay = vals[4] || {};
       if(!connOk){
         connOk = true;
         $("connDot").className = "dot ok";
