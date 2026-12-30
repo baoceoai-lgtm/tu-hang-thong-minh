@@ -354,6 +354,40 @@ h1,h2,h3{color:var(--teal)!important;letter-spacing:-.02em}
         <div class="msg" id="msgShipperOrders"></div>
       </div>
     </div>
+    <div class="card" style="margin-top:16px">
+      <h2>Giữ đồ tạm</h2>
+      <p class="sub">Gửi đồ vào hộp trống, lấy ra sớm hay đúng hạn đều được. Mở hộp lấy đồ cần đúng tài khoản và mã sinh tại tủ, hạn 10 phút, dùng một lần.</p>
+      <div class="grid">
+        <div>
+          <label for="gdShipperBox">Hộp trống</label>
+          <select id="gdShipperBox"></select>
+          <label for="gdShipperHours">Thời gian giữ</label>
+          <select id="gdShipperHours">
+            <option value="2">2 giờ</option>
+            <option value="6">6 giờ</option>
+            <option value="24">24 giờ</option>
+          </select>
+          <button class="btn" id="gdShipperCreate" type="button">Tạo lượt giữ đồ</button>
+          <div class="otp-show" id="gdShipperCodeBox">
+            <div class="lbl">Mã mở hộp gửi đồ</div>
+            <div class="code" id="gdShipperCode">------</div>
+            <div class="meta" id="gdShipperCodeMeta"></div>
+          </div>
+          <label for="gdShipperOtpSend">Nhập mã gửi đồ</label>
+          <input type="tel" class="otp-input" id="gdShipperOtpSend" inputmode="numeric" maxlength="6" placeholder="______" autocomplete="one-time-code" />
+          <button class="btn" id="gdShipperOpenSend" type="button">Mở hộp bỏ đồ</button>
+        </div>
+        <div>
+          <label for="gdShipperOtpTake">Nhập mã lấy đồ tại tủ</label>
+          <input type="tel" class="otp-input" id="gdShipperOtpTake" inputmode="numeric" maxlength="6" placeholder="______" autocomplete="one-time-code" />
+          <button class="btn blue" id="gdShipperOpenTake" type="button">Mở hộp lấy đồ</button>
+          <div id="gdShipperLed"></div>
+          <div class="msg" id="gdShipperMsg"></div>
+        </div>
+      </div>
+      <h3 style="margin-top:18px">Đồ đang giữ của tôi</h3>
+      <div id="gdShipperList"><p class="empty">Chưa có lượt giữ đồ.</p></div>
+    </div>
     </div>
   </div>
 
@@ -386,6 +420,40 @@ h1,h2,h3{color:var(--teal)!important;letter-spacing:-.02em}
           <div id="unboxPanel"></div>
         </div>
       </div>
+    <div class="card" style="margin-top:16px">
+      <h2>Giữ đồ tạm</h2>
+      <p class="sub">Gửi đồ vào hộp trống, lấy ra sớm hay đúng hạn đều được. Mở hộp lấy đồ cần đúng tài khoản và mã sinh tại tủ, hạn 10 phút, dùng một lần.</p>
+      <div class="grid">
+        <div>
+          <label for="gdReceiverBox">Hộp trống</label>
+          <select id="gdReceiverBox"></select>
+          <label for="gdReceiverHours">Thời gian giữ</label>
+          <select id="gdReceiverHours">
+            <option value="2">2 giờ</option>
+            <option value="6">6 giờ</option>
+            <option value="24">24 giờ</option>
+          </select>
+          <button class="btn" id="gdReceiverCreate" type="button">Tạo lượt giữ đồ</button>
+          <div class="otp-show" id="gdReceiverCodeBox">
+            <div class="lbl">Mã mở hộp gửi đồ</div>
+            <div class="code" id="gdReceiverCode">------</div>
+            <div class="meta" id="gdReceiverCodeMeta"></div>
+          </div>
+          <label for="gdReceiverOtpSend">Nhập mã gửi đồ</label>
+          <input type="tel" class="otp-input" id="gdReceiverOtpSend" inputmode="numeric" maxlength="6" placeholder="______" autocomplete="one-time-code" />
+          <button class="btn" id="gdReceiverOpenSend" type="button">Mở hộp bỏ đồ</button>
+        </div>
+        <div>
+          <label for="gdReceiverOtpTake">Nhập mã lấy đồ tại tủ</label>
+          <input type="tel" class="otp-input" id="gdReceiverOtpTake" inputmode="numeric" maxlength="6" placeholder="______" autocomplete="one-time-code" />
+          <button class="btn blue" id="gdReceiverOpenTake" type="button">Mở hộp lấy đồ</button>
+          <div id="gdReceiverLed"></div>
+          <div class="msg" id="gdReceiverMsg"></div>
+        </div>
+      </div>
+      <h3 style="margin-top:18px">Đồ đang giữ của tôi</h3>
+      <div id="gdReceiverList"><p class="empty">Chưa có lượt giữ đồ.</p></div>
+    </div>
     </div>
   </div>
 
@@ -2700,7 +2768,7 @@ var qrcode = function() {
   var DB = "https://xdkiot-default-rtdb.firebaseio.com";
   var BOXES = ["tu1", "tu2", "tu3"];
   var BOX_LABEL = { tu1: "Hộp 1", tu2: "Hộp 2", tu3: "Hộp 3" };
-  var data = { tu: {}, don: {}, sepay: {} };
+  var data = { tu: {}, don: {}, sepay: {}, giuDo: {} };
   var connOk = false;
   var refreshing = false;
   var matching = false;
@@ -3338,6 +3406,30 @@ var qrcode = function() {
     }
     return null;
   }
+  /* ---------- Giữ đồ tạm ----------
+     Lượt giữ đồ lưu ở node riêng /giuDo/<mã GD...> trên cùng Firebase
+     xdkiot, không trộn vào /don để không ảnh hưởng thanh toán SePay,
+     trả hàng hay hoàn tiền. Dù lưu riêng, lượt giữ đồ vẫn chiếm hộp như
+     một đơn giao hàng cho tới khi lấy đồ xong hoặc hủy trước lúc bỏ đồ.
+     An toàn không nằm ở thời gian giữ: lấy đồ ra phải đăng nhập đúng
+     tài khoản chủ đồ và nhập mã sinh tại tủ, hạn 10 phút, dùng một lần.
+     Lấy sớm hơn gói giờ đã chọn là bình thường, hộp trống ngay. Hết giờ
+     chưa lấy chỉ hiện nhãn Quá hạn, hệ thống không tự mở hộp. */
+  function storageOccupiesBox(g){
+    return !!g && g.trangThai !== "hoan_thanh" && g.trangThai !== "da_huy";
+  }
+  function activeStorageForBox(boxId, source){
+    var all = source || data.giuDo || {};
+    var codes = Object.keys(all);
+    for(var i = 0; i < codes.length; i++){
+      var g = all[codes[i]];
+      if(g && g.tuId === boxId && storageOccupiesBox(g)) return { code: codes[i], giuDo: g };
+    }
+    return null;
+  }
+  function boxBusy(boxId){
+    return !!(activeOrderForBox(boxId) || activeStorageForBox(boxId));
+  }
   /* ---------- Hạn lấy hàng 48 giờ + thu hồi hàng (chống "bom hàng") ----------
      Hạn lấy hàng = 48 giờ (2 ngày), tính từ mốc bắt đầu của giai đoạn hiện tại:
        - Đơn chờ thanh toán: từ lúc shipper xác nhận đã bỏ hàng
@@ -3418,9 +3510,11 @@ var qrcode = function() {
     var html = "";
     BOXES.forEach(function(b){
       var occ = activeOrderForBox(b);
-      html += '<div class="box' + (occ ? " busy" : "") + '">'
+      var occGd = activeStorageForBox(b);
+      var busy = !!(occ || occGd);
+      html += '<div class="box' + (busy ? " busy" : "") + '">'
         + '<div class="box-top"><span class="box-name">' + BOX_LABEL[b] + '</span>'
-        + '<span class="pill' + (occ ? " busy" : "") + '">' + (occ ? (isReturnState(occ.don.trangThai) ? "Hàng trả" : "Có đơn") : "Trống") + '</span></div>'
+        + '<span class="pill' + (busy ? " busy" : "") + '">' + (occ ? (isReturnState(occ.don.trangThai) ? "Hàng trả" : "Có đơn") : (occGd ? "Giữ đồ" : "Trống")) + '</span></div>'
         + '<div class="box-id">/' + b + '</div>'
         + '</div>';
     });
@@ -3432,13 +3526,14 @@ var qrcode = function() {
     var anyFree = false;
     BOXES.forEach(function(b){
       var occ = activeOrderForBox(b);
-      if(!occ) anyFree = true;
-      opts += '<option value="' + b + '"' + (occ ? " disabled" : "") + '>'
-        + BOX_LABEL[b] + (occ ? (isReturnState(occ.don.trangThai) ? " — hàng trả" : " — có đơn") : " — trống") + '</option>';
+      var occGd = activeStorageForBox(b);
+      if(!occ && !occGd) anyFree = true;
+      opts += '<option value="' + b + '"' + ((occ || occGd) ? " disabled" : "") + '>'
+        + BOX_LABEL[b] + (occ ? (isReturnState(occ.don.trangThai) ? " — hàng trả" : " — có đơn") : (occGd ? " — giữ đồ" : " — trống")) + '</option>';
     });
     if(!anyFree) opts = '<option value="">Hết hộp trống</option>' + opts;
     sel.innerHTML = opts;
-    if(cur && !activeOrderForBox(cur)) sel.value = cur;
+    if(cur && !boxBusy(cur)) sel.value = cur;
   }
 
   /* ---------- Render: vùng shipper — xác nhận bỏ hàng + theo dõi đơn ---------- */
@@ -4397,6 +4492,230 @@ var qrcode = function() {
     if(p.soTaiKhoan) $("inBankAccount").value = p.soTaiKhoan;
     if(p.tenChuTaiKhoan) $("inBankName").value = p.tenChuTaiKhoan;
   }
+
+  /* ---------- Giữ đồ tạm: giao diện dùng chung cho hai vai trò ---------- */
+  function storageIdentity(prefix){
+    return prefix === "gdShipper" ? currentShipper : currentUser;
+  }
+  function storageStatus(g){
+    switch(g.trangThai){
+      case "cho_gui_do": return { t: "Chờ bỏ đồ", c: "" };
+      case "dang_gui_do": return { t: "Đang mở bỏ đồ", c: "" };
+      case "dang_giu": return Date.now() > Number(g.hetHanLuc || 0)
+        ? { t: "Quá hạn giữ đồ", c: "red" } : { t: "Đang giữ đồ", c: "blue" };
+      case "dang_lay_do": return { t: "Đang mở lấy đồ", c: "" };
+      case "hoan_thanh": return { t: "Đã lấy đồ", c: "green" };
+      case "da_huy": return { t: "Đã hủy", c: "red" };
+      default: return { t: g.trangThai || "—", c: "" };
+    }
+  }
+  function renderStorage(prefix){
+    var sel = $(prefix + "Box"), list = $(prefix + "List");
+    if(!sel || !list) return;
+    var cur = sel.value, opts = "", anyFree = false;
+    BOXES.forEach(function(b){
+      var occ = activeOrderForBox(b), occGd = activeStorageForBox(b);
+      if(!occ && !occGd) anyFree = true;
+      opts += '<option value="' + b + '"' + ((occ || occGd) ? " disabled" : "") + '>'
+        + BOX_LABEL[b] + (occ ? " — có đơn" : (occGd ? " — giữ đồ" : " — trống")) + '</option>';
+    });
+    if(!anyFree) opts = '<option value="">Hết hộp trống</option>' + opts;
+    sel.innerHTML = opts;
+    if(cur && !boxBusy(cur)) sel.value = cur;
+
+    var me = storageIdentity(prefix);
+    if(!me){ list.innerHTML = '<p class="empty">Đăng nhập để giữ đồ.</p>'; return; }
+    var codes = Object.keys(data.giuDo || {}).filter(function(code){
+      var g = data.giuDo[code];
+      return g && normPhone(g.sdtChuDo) === me && storageOccupiesBox(g);
+    }).sort(function(a,b){
+      return Number((data.giuDo[b] || {}).taoLuc || 0) - Number((data.giuDo[a] || {}).taoLuc || 0);
+    });
+    if(!codes.length){ list.innerHTML = '<p class="empty">Chưa có lượt giữ đồ.</p>'; return; }
+    var html = "";
+    codes.forEach(function(code){
+      var g = data.giuDo[code], st = storageStatus(g);
+      html += '<div class="row-item"><div class="who"><b>' + esc(code) + ' · Giữ đồ ' + esc(g.thoiGianGiuGio) + ' giờ</b>'
+        + '<span>' + esc(BOX_LABEL[g.tuId] || g.tuId || "—") + '</span></div>'
+        + '<span class="st ' + st.c + '">' + esc(st.t) + '</span></div>';
+      if(g.trangThai === "cho_gui_do"){
+        var sendExpired = g.otpGuiDoHetHan && Date.now() > Number(g.otpGuiDoHetHan);
+        html += '<div class="transfer"><div class="t-note">Mã mở hộp gửi đồ: <b>' + esc(g.otpGuiDo || "------") + '</b>'
+          + (sendExpired ? ' · Mã đã hết hạn, bấm Lấy mã gửi mới.' : ' · Hạn 10 phút.') + '</div>'
+          + (sendExpired ? '<button class="btn small" type="button" data-gd-action="new-send" data-gd-prefix="' + prefix + '" data-gd-code="' + esc(code) + '">Lấy mã gửi mới</button>' : '')
+          + '<button class="btn ghost small" type="button" data-gd-action="cancel" data-gd-prefix="' + prefix + '" data-gd-code="' + esc(code) + '">Hủy lượt giữ</button></div>';
+      } else if(g.trangThai === "dang_gui_do"){
+        html += '<div class="confirm"><div class="c-title">Bỏ đồ vào ' + esc(BOX_LABEL[g.tuId] || g.tuId) + ', đóng cửa hộp</div>'
+          + '<div class="c-sub">Bấm nút bên dưới để bắt đầu tính ' + esc(g.thoiGianGiuGio) + ' giờ giữ đồ.</div>'
+          + '<button class="btn" type="button" data-gd-action="confirm-send" data-gd-prefix="' + prefix + '" data-gd-code="' + esc(code) + '">Đã bỏ đồ và đóng cửa</button>'
+          + '<button class="btn ghost small" type="button" data-gd-action="reopen-send" data-gd-prefix="' + prefix + '" data-gd-code="' + esc(code) + '">Mở lại hộp</button>'
+          + '<button class="btn ghost small" type="button" data-gd-action="cancel" data-gd-prefix="' + prefix + '" data-gd-code="' + esc(code) + '">Hủy lượt giữ</button></div>';
+      } else if(g.trangThai === "dang_giu"){
+        var over = Date.now() > Number(g.hetHanLuc || 0);
+        html += '<div class="deadline' + (over ? " over" : "") + '">Giữ đến: <b>' + esc(fmtTime(g.hetHanLuc)) + '</b>'
+          + (over ? '<span class="over-tag">Quá hạn</span>' : '') + '</div>'
+          + '<div class="transfer"><div class="t-note">Lấy sớm hơn dự kiến vẫn được, hộp trống ngay. Đến tủ rồi mới bấm lấy mã.</div>';
+        if(g.otpLay && !g.otpLayDaDung && Number(g.otpLayHetHan || 0) > Date.now()){
+          html += '<div class="row-item"><div class="who"><b>Mã lấy đồ</b><span>Còn <b data-countdown="' + Number(g.otpLayHetHan) + '">10:00</b></span></div>'
+            + '<span class="otp-inline">' + esc(g.otpLay) + '</span></div>';
+        } else {
+          html += '<button class="btn blue" type="button" data-gd-action="request-take" data-gd-prefix="' + prefix + '" data-gd-code="' + esc(code) + '">Tôi đã đến tủ — Lấy mã mở hộp</button>';
+        }
+        html += '</div>';
+      } else if(g.trangThai === "dang_lay_do"){
+        html += '<div class="confirm"><div class="c-title">Lấy đồ khỏi ' + esc(BOX_LABEL[g.tuId] || g.tuId) + ', đóng cửa hộp</div>'
+          + '<button class="btn" type="button" data-gd-action="confirm-take" data-gd-prefix="' + prefix + '" data-gd-code="' + esc(code) + '">Đã lấy đồ</button>'
+          + '<button class="btn ghost small" type="button" data-gd-action="reopen-take" data-gd-prefix="' + prefix + '" data-gd-code="' + esc(code) + '">Mở lại hộp</button></div>';
+      }
+    });
+    list.innerHTML = html;
+    list.querySelectorAll("[data-gd-action]").forEach(function(b){
+      b.addEventListener("click", function(){
+        storageAction(b.getAttribute("data-gd-prefix"), b.getAttribute("data-gd-action"), b.getAttribute("data-gd-code"));
+      });
+    });
+  }
+  function storageMsg(prefix, text, kind){ showMsg(prefix + "Msg", text, kind); }
+  function createStorage(prefix){
+    var me = storageIdentity(prefix);
+    if(!me){ storageMsg(prefix, "Cần đăng nhập.", "err"); return; }
+    var box = $(prefix + "Box").value;
+    var hours = Number($(prefix + "Hours").value || 0);
+    if(!box){ storageMsg(prefix, "Chưa chọn hộp trống.", "err"); return; }
+    if([2,6,24].indexOf(hours) === -1){ storageMsg(prefix, "Thời gian giữ chưa đúng.", "err"); return; }
+    var btn = $(prefix + "Create");
+    btn.disabled = true; btn.textContent = "Đang tạo…";
+    Promise.all([fb("/don"), fb("/giuDo")]).then(function(vals){
+      data.don = vals[0] || {}; data.giuDo = vals[1] || {};
+      if(boxBusy(box)) throw new Error("BOX_BUSY");
+      var n = 1;
+      while(data.giuDo["GD" + String(n).padStart(3, "0")]) n++;
+      var code = "GD" + String(n).padStart(3, "0");
+      var now = Date.now();
+      var rec = {
+        sdtChuDo: me, tuId: box, thoiGianGiuGio: hours,
+        trangThai: "cho_gui_do", taoLuc: now,
+        otpGuiDo: otp6(), otpGuiDoHetHan: now + 10 * 60 * 1000, otpGuiDoDaDung: false,
+        batDauLuc: null, hetHanLuc: null,
+        otpLay: null, otpLayHetHan: 0, otpLayDaDung: false, otpLaySinhLuc: null,
+        layLuc: null
+      };
+      return fb("/giuDo/" + code, "PUT", rec).then(function(){
+        return fb("/" + box, "PATCH", { donDangChua: code, lenhMo: 0 });
+      }).then(function(){ return { code: code, rec: rec }; });
+    }).then(function(res){
+      $(prefix + "CodeBox").classList.add("show");
+      $(prefix + "Code").textContent = res.rec.otpGuiDo;
+      $(prefix + "CodeMeta").textContent = res.code + " · " + BOX_LABEL[box] + " · Giữ " + hours + " giờ · Mã hạn 10 phút";
+      $(prefix + "OtpSend").value = res.rec.otpGuiDo;
+      storageMsg(prefix, "Đã tạo lượt giữ đồ " + res.code + ". Nhập mã gửi đồ để mở hộp.", "ok");
+      btn.disabled = false; btn.textContent = "Tạo lượt giữ đồ";
+      refresh();
+    }).catch(function(e){
+      btn.disabled = false; btn.textContent = "Tạo lượt giữ đồ";
+      storageMsg(prefix, e.message === "BOX_BUSY" ? "Hộp đã có đơn hoặc đồ giữ — chọn hộp khác." : "Lỗi tạo lượt giữ đồ: " + e.message, "err");
+      refresh();
+    });
+  }
+  function openStorageByCode(prefix, kind){
+    var me = storageIdentity(prefix);
+    if(!me){ storageMsg(prefix, "Cần đăng nhập đúng tài khoản chủ đồ.", "err"); return; }
+    var input = $(prefix + (kind === "send" ? "OtpSend" : "OtpTake"));
+    var v = input.value.trim();
+    if(v.length !== 6){ storageMsg(prefix, "Mã cần 6 số.", "err"); return; }
+    fb("/giuDo").then(function(all){
+      data.giuDo = all || {};
+      var hit = null;
+      Object.keys(data.giuDo).forEach(function(code){
+        var g = data.giuDo[code];
+        var field = kind === "send" ? g.otpGuiDo : g.otpLay;
+        if(g && normPhone(g.sdtChuDo) === me && field && String(field) === v) hit = { code: code, g: g };
+      });
+      if(!hit){ storageMsg(prefix, "Mã không đúng hoặc không thuộc tài khoản này.", "err"); return; }
+      var g = hit.g, box = g.tuId;
+      if(kind === "send"){
+        if(g.otpGuiDoDaDung || g.trangThai !== "cho_gui_do"){ storageMsg(prefix, "Mã gửi đồ đã dùng.", "err"); return; }
+        if(g.otpGuiDoHetHan && Date.now() > Number(g.otpGuiDoHetHan)){ storageMsg(prefix, "Mã gửi đồ đã hết hạn — lấy mã mới trong lượt giữ đồ.", "err"); refresh(); return; }
+      } else {
+        if(g.otpLayDaDung || g.trangThai !== "dang_giu"){ storageMsg(prefix, "Mã lấy đồ đã dùng.", "err"); return; }
+        if(g.otpLayHetHan && Date.now() > Number(g.otpLayHetHan)){ storageMsg(prefix, "Mã lấy đồ đã hết hạn — bấm lấy mã mới tại tủ.", "err"); refresh(); return; }
+      }
+      var patch = kind === "send"
+        ? { otpGuiDoDaDung: true, trangThai: "dang_gui_do", moHopGuiLuc: Date.now() }
+        : { otpLayDaDung: true, trangThai: "dang_lay_do", moHopLayLuc: Date.now() };
+      return fb("/giuDo/" + hit.code, "PATCH", patch).then(function(){
+        return Promise.all([fb("/" + box + "/lenhMo", "PUT", 1), pulseLed(box, prefix + "Led")]);
+      }).then(function(res){
+        var ledOk = !!(res && res[1]);
+        storageMsg(prefix, "Đã mở " + (BOX_LABEL[box] || box) + " · " + hit.code + (ledOk ? "" : " (lỗi ghi chân LED)"), ledOk ? "ok" : "info");
+        input.value = "";
+        refresh();
+      });
+    }).catch(function(e){ storageMsg(prefix, "Lỗi mở hộp: " + e.message, "err"); });
+  }
+  function storageAction(prefix, action, code){
+    var me = storageIdentity(prefix);
+    if(!me){ storageMsg(prefix, "Cần đăng nhập đúng tài khoản chủ đồ.", "err"); return; }
+    fb("/giuDo/" + code).then(function(g){
+      if(!g || normPhone(g.sdtChuDo) !== me){ storageMsg(prefix, "Lượt giữ đồ không thuộc tài khoản này.", "err"); refresh(); return null; }
+      var box = g.tuId, now = Date.now();
+      if(action === "new-send"){
+        if(g.trangThai !== "cho_gui_do") throw new Error("STATE");
+        var otp = otp6(g.otpLay);
+        return fb("/giuDo/" + code, "PATCH", { otpGuiDo: otp, otpGuiDoHetHan: now + 10 * 60 * 1000, otpGuiDoDaDung: false }).then(function(){
+          $(prefix + "CodeBox").classList.add("show");
+          $(prefix + "Code").textContent = otp;
+          $(prefix + "CodeMeta").textContent = code + " · " + BOX_LABEL[box] + " · Mã hạn 10 phút";
+          $(prefix + "OtpSend").value = otp;
+          storageMsg(prefix, "Đã sinh mã gửi đồ mới cho " + code + ".", "ok"); refresh();
+        });
+      }
+      if(action === "request-take"){
+        if(g.trangThai !== "dang_giu") throw new Error("STATE");
+        var otp2 = otp6(g.otpGuiDo);
+        return fb("/giuDo/" + code, "PATCH", { otpLay: otp2, otpLayHetHan: now + 10 * 60 * 1000, otpLayDaDung: false, otpLaySinhLuc: now }).then(function(){
+          $(prefix + "OtpTake").value = otp2;
+          storageMsg(prefix, "Đã sinh mã lấy đồ cho " + code + ", hạn 10 phút, dùng một lần.", "ok"); refresh();
+        });
+      }
+      if(action === "confirm-send"){
+        if(g.trangThai !== "dang_gui_do") throw new Error("STATE");
+        var hours = Number(g.thoiGianGiuGio || 0);
+        return fb("/giuDo/" + code, "PATCH", { trangThai: "dang_giu", batDauLuc: now, hetHanLuc: now + hours * 60 * 60 * 1000 })
+          .then(function(){ return fb("/" + box + "/lenhMo", "PUT", 0); })
+          .then(function(){ closeLed(box); storageMsg(prefix, "Đã bắt đầu giữ đồ " + code + " trong " + hours + " giờ, đến " + fmtTime(now + hours * 60 * 60 * 1000) + ".", "ok"); refresh(); });
+      }
+      if(action === "confirm-take"){
+        if(g.trangThai !== "dang_lay_do") throw new Error("STATE");
+        return fb("/giuDo/" + code, "PATCH", { trangThai: "hoan_thanh", layLuc: now })
+          .then(function(){ return fb("/" + box, "PATCH", { donDangChua: null, lenhMo: 0 }); })
+          .then(function(){ closeLed(box); storageMsg(prefix, "Đã lấy đồ " + code + ". " + (BOX_LABEL[box] || box) + " đã trống.", "ok"); refresh(); });
+      }
+      if(action === "cancel"){
+        if(g.trangThai !== "cho_gui_do" && g.trangThai !== "dang_gui_do") throw new Error("STATE");
+        return fb("/giuDo/" + code, "PATCH", { trangThai: "da_huy", huyLuc: now })
+          .then(function(){ return fb("/" + box, "PATCH", { donDangChua: null, lenhMo: 0 }); })
+          .then(function(){ closeLed(box); storageMsg(prefix, "Đã hủy lượt giữ đồ " + code + ".", "info"); refresh(); });
+      }
+      if(action === "reopen-send" || action === "reopen-take"){
+        var want = action === "reopen-send" ? "dang_gui_do" : "dang_lay_do";
+        if(g.trangThai !== want) throw new Error("STATE");
+        return Promise.all([fb("/" + box + "/lenhMo", "PUT", 1), pulseLed(box, prefix + "Led")]).then(function(){
+          storageMsg(prefix, "Đã mở lại " + (BOX_LABEL[box] || box) + " · " + code, "ok"); refresh();
+        });
+      }
+      return null;
+    }).catch(function(e){
+      storageMsg(prefix, e.message === "STATE" ? "Lượt giữ đồ đã đổi trạng thái — xem lại danh sách." : "Lỗi: " + e.message, "err");
+      refresh();
+    });
+  }
+  ["gdShipper", "gdReceiver"].forEach(function(prefix){
+    $(prefix + "Create").addEventListener("click", function(){ createStorage(prefix); });
+    $(prefix + "OpenSend").addEventListener("click", function(){ openStorageByCode(prefix, "send"); });
+    $(prefix + "OpenTake").addEventListener("click", function(){ openStorageByCode(prefix, "take"); });
+  });
+
   function renderShipper(){
     if(!currentShipper) return;
     $("shipperNameLabel").textContent = currentShipper;
@@ -4413,6 +4732,8 @@ var qrcode = function() {
   function render(){
     renderShipper();
     renderReceiver();
+    renderStorage("gdShipper");
+    renderStorage("gdReceiver");
   }
 
   /* Mốc thời gian (epoch ms) của một giao dịch SePay.
@@ -4558,10 +4879,11 @@ var qrcode = function() {
   function refresh(){
     if(refreshing) return;
     refreshing = true;
-    Promise.all([fb("/don"), fb("/tu1"), fb("/tu2"), fb("/tu3"), fb("/giao_dich_sepay")]).then(function(vals){
+    Promise.all([fb("/don"), fb("/tu1"), fb("/tu2"), fb("/tu3"), fb("/giao_dich_sepay"), fb("/giuDo")]).then(function(vals){
       data.don = vals[0] || {};
       data.tu = { tu1: vals[1] || {}, tu2: vals[2] || {}, tu3: vals[3] || {} };
       data.sepay = vals[4] || {};
+      data.giuDo = vals[5] || {};
       if(!connOk){
         connOk = true;
         $("connDot").className = "dot ok";
@@ -4621,15 +4943,16 @@ var qrcode = function() {
     btn.disabled = true; btn.textContent = "Đang tạo…";
     fb("/nguoiDung/" + phone).then(function(user){
       if(!user) throw new Error("NO_USER");
-      return fb("/don");
-    }).then(function(all){
-      all = all || {};
+      return Promise.all([fb("/don"), fb("/giuDo")]);
+    }).then(function(vals){
+      var all = vals[0] || {};
+      data.giuDo = vals[1] || {};
       var n = 1;
       while(all["DH" + String(n).padStart(3, "0")]) n++;
       var code = "DH" + String(n).padStart(3, "0");
       var busy = Object.keys(all).some(function(k){
         return all[k] && orderBoxId(all[k]) === box && orderOccupiesBox(all[k]);
-      });
+      }) || !!activeStorageForBox(box);
       if(busy) throw new Error("BOX_BUSY");
       var don = {
         tenHang: item, soTien: amount, tuId: box, soDienThoaiNguoiNhan: phone,
@@ -4924,6 +5247,8 @@ var qrcode = function() {
     unboxPanelCode = null; unboxDoneCode = null; unboxChoiceCode = null;
     showOldReceiver = false;
     $("inOtpRecv").value = "";
+    $("gdReceiverOtpSend").value = ""; $("gdReceiverOtpTake").value = "";
+    $("gdReceiverCodeBox").classList.remove("show");
     unboxStopTimer();
     unboxCleanupStream();
     unbox.code = null; unbox.recording = false;
@@ -4941,6 +5266,8 @@ var qrcode = function() {
     showOldShipper = false;
     currentShipperProfile = null;
     $("inOtpSend").value = "";
+    $("gdShipperOtpSend").value = ""; $("gdShipperOtpTake").value = "";
+    $("gdShipperCodeBox").classList.remove("show");
     render();
     showScreen("auth");
   });
