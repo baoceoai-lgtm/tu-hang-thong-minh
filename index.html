@@ -210,6 +210,22 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--teal2)!important
 [class*=card],[class*=box],[class*=panel]{border-radius:20px!important;box-shadow:0 8px 28px rgba(11,107,107,.10)!important;border:1px solid var(--line)!important}
 h1,h2,h3{color:var(--teal)!important;letter-spacing:-.02em}
 @media(max-width:640px){body{font-size:16px}button{min-height:48px}}
+
+/* Chon chuc nang sau dang nhap (giao dien cu teal/cam):
+   them tinh nang bang mot nut + mot panel cung khoa data-feature. */
+.feature-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:4px 0 16px}
+.feature-btn{position:relative;display:block;width:100%;min-height:148px;padding:22px;text-align:left;font:inherit;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:20px;box-shadow:0 8px 28px rgba(11,107,107,.10);cursor:pointer;overflow:hidden;transition:transform .15s,border-color .15s,box-shadow .15s}
+.feature-btn::after{content:"";position:absolute;right:-42px;bottom:-58px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(240,130,30,.30),rgba(240,130,30,0) 68%);pointer-events:none}
+.feature-btn:hover,.feature-btn:focus-visible{border-color:var(--teal2);box-shadow:0 12px 30px rgba(11,107,107,.16);outline:none}
+.feature-btn:active{transform:scale(.99)}
+.feature-btn .f-kicker{display:block;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--orange)}
+.feature-btn .f-title{display:block;margin-top:8px;font-size:25px;line-height:1.25;font-weight:800;color:var(--teal)}
+.feature-btn .f-sub{display:block;margin-top:7px;max-width:34ch;font-size:14px;line-height:1.55;color:var(--muted)}
+.feature-btn .f-go{display:inline-flex;align-items:center;gap:7px;margin-top:16px;font-size:15px;font-weight:700;color:var(--teal)}
+.feature-toolbar{display:flex;align-items:center;margin:0 0 14px}
+.feature-back{display:inline-flex;align-items:center;gap:8px;width:auto;min-height:48px;margin:0;padding:10px 16px;background:#fff!important;color:var(--teal)!important;border:1.5px solid var(--line)!important;border-radius:14px!important;box-shadow:none!important;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.feature-back:hover,.feature-back:focus-visible{border-color:var(--teal2)!important;outline:2px solid rgba(18,148,148,.45);outline-offset:2px}
+@media(max-width:640px){.feature-menu{grid-template-columns:1fr}.feature-btn{min-height:132px;padding:19px}.feature-btn .f-title{font-size:23px}}
 </style></head>
 <body>
 <div class="wrap">
@@ -292,6 +308,26 @@ h1,h2,h3{color:var(--teal)!important;letter-spacing:-.02em}
         <button class="btn ghost small" id="btnShipperLogout" type="button">Thoát</button>
       </div>
 
+      <!-- Thêm chức năng: thêm một nút data-feature-open và một panel data-feature-panel dùng chung khóa "shipper:<tên>". -->
+      <nav class="feature-menu" data-feature-menu="shipper" aria-label="Chọn chức năng">
+        <button class="feature-btn" type="button" data-feature-open="shipper:delivery" aria-controls="featureShipperDelivery" aria-expanded="false">
+          <span class="f-kicker">Chức năng 01</span>
+          <span class="f-title">Gửi hàng</span>
+          <span class="f-sub">Tạo đơn, bỏ hàng vào hộp và theo dõi các đơn của bạn.</span>
+          <span class="f-go">Mở chức năng <span aria-hidden="true">→</span></span>
+        </button>
+        <button class="feature-btn" type="button" data-feature-open="shipper:storage" aria-controls="featureShipperStorage" aria-expanded="false">
+          <span class="f-kicker">Chức năng 02</span>
+          <span class="f-title">Giữ đồ tạm</span>
+          <span class="f-sub">Gửi đồ vào hộp trống và lấy lại khi cần.</span>
+          <span class="f-go">Mở chức năng <span aria-hidden="true">→</span></span>
+        </button>
+      </nav>
+
+      <section id="featureShipperDelivery" data-feature-panel="shipper:delivery" class="hidden" aria-label="Gửi hàng">
+        <div class="feature-toolbar">
+          <button class="feature-back" type="button" data-feature-back="shipper"><span aria-hidden="true">←</span> Chọn chức năng</button>
+        </div>
     <div class="boxes" id="boxes"></div>
 
     <div class="grid">
@@ -354,7 +390,13 @@ h1,h2,h3{color:var(--teal)!important;letter-spacing:-.02em}
         <div class="msg" id="msgShipperOrders"></div>
       </div>
     </div>
-    <div class="card" style="margin-top:16px">
+      </section>
+
+      <section id="featureShipperStorage" data-feature-panel="shipper:storage" class="hidden" aria-label="Giữ đồ tạm">
+        <div class="feature-toolbar">
+          <button class="feature-back" type="button" data-feature-back="shipper"><span aria-hidden="true">←</span> Chọn chức năng</button>
+        </div>
+    <div class="card">
       <h2>Giữ đồ tạm</h2>
       <p class="sub">Gửi đồ vào hộp trống, lấy ra sớm hay đúng hạn đều được. Mở hộp lấy đồ cần đúng tài khoản và mã sinh tại tủ, hạn 10 phút, dùng một lần.</p>
       <div class="grid">
@@ -388,6 +430,7 @@ h1,h2,h3{color:var(--teal)!important;letter-spacing:-.02em}
       <h3 style="margin-top:18px">Đồ đang giữ của tôi</h3>
       <div id="gdShipperList"><p class="empty">Chưa có lượt giữ đồ.</p></div>
     </div>
+      </section>
     </div>
   </div>
 
@@ -403,6 +446,26 @@ h1,h2,h3{color:var(--teal)!important;letter-spacing:-.02em}
         <button class="btn ghost small" id="btnLogout" type="button">Thoát</button>
       </div>
 
+      <!-- Thêm chức năng: thêm một nút data-feature-open và một panel data-feature-panel dùng chung khóa "receiver:<tên>". -->
+      <nav class="feature-menu" data-feature-menu="receiver" aria-label="Chọn chức năng">
+        <button class="feature-btn" type="button" data-feature-open="receiver:delivery" aria-controls="featureReceiverDelivery" aria-expanded="false">
+          <span class="f-kicker">Chức năng 01</span>
+          <span class="f-title">Nhận hàng</span>
+          <span class="f-sub">Xem đơn, thanh toán và mở hộp để nhận hàng.</span>
+          <span class="f-go">Mở chức năng <span aria-hidden="true">→</span></span>
+        </button>
+        <button class="feature-btn" type="button" data-feature-open="receiver:storage" aria-controls="featureReceiverStorage" aria-expanded="false">
+          <span class="f-kicker">Chức năng 02</span>
+          <span class="f-title">Giữ đồ tạm</span>
+          <span class="f-sub">Gửi đồ vào hộp trống và lấy lại khi cần.</span>
+          <span class="f-go">Mở chức năng <span aria-hidden="true">→</span></span>
+        </button>
+      </nav>
+
+      <section id="featureReceiverDelivery" data-feature-panel="receiver:delivery" class="hidden" aria-label="Nhận hàng">
+        <div class="feature-toolbar">
+          <button class="feature-back" type="button" data-feature-back="receiver"><span aria-hidden="true">←</span> Chọn chức năng</button>
+        </div>
       <div class="grid">
         <div class="card">
           <h2>Đơn của tôi</h2>
@@ -420,7 +483,13 @@ h1,h2,h3{color:var(--teal)!important;letter-spacing:-.02em}
           <div id="unboxPanel"></div>
         </div>
       </div>
-    <div class="card" style="margin-top:16px">
+      </section>
+
+      <section id="featureReceiverStorage" data-feature-panel="receiver:storage" class="hidden" aria-label="Giữ đồ tạm">
+        <div class="feature-toolbar">
+          <button class="feature-back" type="button" data-feature-back="receiver"><span aria-hidden="true">←</span> Chọn chức năng</button>
+        </div>
+    <div class="card">
       <h2>Giữ đồ tạm</h2>
       <p class="sub">Gửi đồ vào hộp trống, lấy ra sớm hay đúng hạn đều được. Mở hộp lấy đồ cần đúng tài khoản và mã sinh tại tủ, hạn 10 phút, dùng một lần.</p>
       <div class="grid">
@@ -454,6 +523,7 @@ h1,h2,h3{color:var(--teal)!important;letter-spacing:-.02em}
       <h3 style="margin-top:18px">Đồ đang giữ của tôi</h3>
       <div id="gdReceiverList"><p class="empty">Chưa có lượt giữ đồ.</p></div>
     </div>
+      </section>
     </div>
   </div>
 
@@ -3502,8 +3572,42 @@ var qrcode = function() {
     $("screenAuth").classList.toggle("hidden", name !== "auth");
     $("screenShipper").classList.toggle("hidden", name !== "shipper");
     $("screenReceiver").classList.toggle("hidden", name !== "receiver");
+    resetFeatureView("shipper");
+    resetFeatureView("receiver");
     window.scrollTo(0, 0);
   }
+
+  /* ---------- Chọn chức năng sau đăng nhập ----------
+     Mỗi chức năng gồm một nút [data-feature-open="vai-trò:tên"] và một
+     panel [data-feature-panel="vai-trò:tên"]. Sau này thêm chức năng chỉ
+     cần thêm cặp nút/panel đó; đoạn điều hướng này tự nhận diện, không
+     cần sửa danh sách chức năng trong JavaScript. */
+  function setFeatureView(role, featureKey){
+    document.querySelectorAll('[data-feature-menu="' + role + '"]').forEach(function(menu){
+      menu.classList.toggle("hidden", !!featureKey);
+    });
+    document.querySelectorAll('[data-feature-panel^="' + role + ':"]').forEach(function(panel){
+      panel.classList.toggle("hidden", panel.getAttribute("data-feature-panel") !== featureKey);
+    });
+    document.querySelectorAll('[data-feature-open^="' + role + ':"]').forEach(function(btn){
+      btn.setAttribute("aria-expanded", btn.getAttribute("data-feature-open") === featureKey ? "true" : "false");
+    });
+    window.scrollTo(0, 0);
+  }
+  function resetFeatureView(role){
+    setFeatureView(role, null);
+  }
+  document.querySelectorAll("[data-feature-open]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var featureKey = btn.getAttribute("data-feature-open");
+      setFeatureView(featureKey.split(":")[0], featureKey);
+    });
+  });
+  document.querySelectorAll("[data-feature-back]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      resetFeatureView(btn.getAttribute("data-feature-back"));
+    });
+  });
 
   /* ---------- Render: hộp (chỉ trong vùng shipper) ---------- */
   function renderBoxes(){
